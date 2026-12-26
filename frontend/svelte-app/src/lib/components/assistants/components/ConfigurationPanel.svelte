@@ -52,6 +52,7 @@
 
 	let currentModelMetadata = $derived(currentModelsMetadata.find((m) => m.id === selectedLlm) || null);
 	let showRagOptions = $derived(hasRagOptions(selectedRagProcessor));
+	const imagesPermitted = $derived($assistantConfigStore?.systemCapabilities?.retrieved_images === true);
 	const unavailableImage = $derived(selectedConnector === 'banana_img');
 	const vision = $derived(visionSupport(selectedConnector, currentConnectorMetadata, currentModelMetadata));
 
@@ -258,15 +259,14 @@
 			knowledgeBaseError={knowledgeBaseError}
 		/>
 		{#if selectedRagProcessor === 'context_aware_rag' && visionEnabled}
-			{@const permitted = $assistantConfigStore?.systemCapabilities?.retrieved_images === true}
 			<!-- A saved choice stays in view without the permission, to take it out. -->
-			{#if permitted || retrievedImages}
+			{#if imagesPermitted || retrievedImages}
 				<label class="flex items-start gap-2 text-sm">
 					<input type="checkbox" bind:checked={retrievedImages} {onchange}
 						class="mt-1 rounded border-gray-300 text-brand focus:ring-brand" />
 					<span>
 						<span class="block font-medium text-gray-800">{$_('assistants.form.retrievedImages.label')}</span>
-						<span class="block text-gray-600">{$_('assistants.form.retrievedImages.' + (permitted ? 'help' : 'notAllowed'))}</span>
+						<span class="block text-gray-600">{$_('assistants.form.retrievedImages.' + (imagesPermitted ? 'help' : 'notAllowed'))}</span>
 					</span>
 				</label>
 			{/if}
