@@ -7,6 +7,8 @@ import re
 import time
 from uuid import uuid4
 
+from lamb import figure_links
+
 
 def validate_prefix(prefix):
     if not re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*)?", prefix):
@@ -191,7 +193,7 @@ def normalize_file_parts(line, references):
 def message_text(content):
     """Readable transcript text. Inline binary data never belongs in a transcript."""
     if isinstance(content, str):
-        return content
+        return figure_links.words(content)
     if isinstance(content, list):
         return "\n".join(part["text"] for part in content
                          if isinstance(part, dict) and isinstance(part.get("text"), str))

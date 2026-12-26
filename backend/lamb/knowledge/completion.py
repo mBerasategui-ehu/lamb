@@ -1,9 +1,10 @@
 """What an assistant receives from the Knowledge Bases inside LAMB."""
-from lamb import service_log
-from lamb.completions.fixed_document import without_pictures
+from lamb import figure_links, service_log
+from lamb.completions.fixed_document import PICTURE, without_pictures
 from lamb.completions.passage_sources import one_line
 from lamb.knowledge import figures
 from lamb.knowledge.search import Hit, search
+from lamb.library.services.content_service import FIGURE
 from lamb.logging_config import get_logger
 
 logger = get_logger(__name__, component="RAG")
@@ -17,13 +18,21 @@ def _name(hit: Hit) -> str:
     return f"{title}, p. {hit.first_page}" if hit.first_page else title
 
 
-def _text(hit: Hit) -> str:
-    return f"[Source: {_name(hit)}]\n{without_pictures(hit.text).strip()}"
+def _text(hit: Hit, links: bool = False) -> str:
+    def linked(found):
+        figure = FIGURE.fullmatch(found[0])
+        described = figure and figure[1].strip()
+        return figure_links.link(described, figure_links.code(hit.item_id, figure[3])) if described else without_pictures(found[0])
+
+    text = PICTURE.sub(linked, hit.text) if links else without_pictures(hit.text)
+    return f"[Source: {_name(hit)}]\n{text.strip()}"
 
 
 async def retrieve(kb_ids: list[str], question: str, top_k: int, organization_id: int | None,
                    leave_out: str | None = None) -> dict:
-    """The context, its figures, and its sources as the prompt lists them. ``leave_out`` is a document the model already has."""
+    """The context, its figures, and its sources as the prompt lists them. ``leave_out`` is a document the model already has.
+
+    ``linked_context`` is the same context for a reader that can show the figures."""
     try:
         found = await search(kb_ids, question, top_k, leave_out)
         hits, problems = found.hits, list(found.problems.values())
@@ -34,19 +43,25 @@ async def retrieve(kb_ids: list[str], question: str, top_k: int, organization_id
         problem = getattr(error, "problem", None)
         service_log.record(organization_id, "retrieval", error=error,
                            reason="configuration" if problem in ("not_configured", "missing") else None)
-    parts, described = [], set()
+    parts, linked, described = [], [], set()
     for hit in hits:
         # Once for each document, before its first passage.
         if hit.summary and hit.item_id not in described:
             described.add(hit.item_id)
-            parts.append(f"[About {one_line(hit.title) or 'Document'}]\n{hit.summary}")
+            about = f"[About {one_line(hit.title) or 'Document'}]\n{hit.summary}"
+            parts.append(about)
+            linked.append(about)
         parts.append(_text(hit))
+        linked.append(_text(hit, links=True))
     if problems:
         parts.append(UNAVAILABLE)
+        linked.append(UNAVAILABLE)
     sources = [{"title": _name(hit), "similarity": hit.similarity, "item_id": hit.item_id,
                 **({"url": hit.source_url} if hit.source_url else {}),
                 **({"page": hit.first_page} if hit.first_page else {})} for hit in hits]
     answer = {"context": "\n\n".join(parts), "sources": sources, "figures": figures.of(hits, _name)}
+    if any(figure["description"] for figure in answer["figures"]):
+        answer["linked_context"] = "\n\n".join([*linked, figure_links.REQUEST])
     if problems and not hits:
         answer["error"] = "The Knowledge Bases could not be searched"
     return answer

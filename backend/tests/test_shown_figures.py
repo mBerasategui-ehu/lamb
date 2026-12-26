@@ -1,0 +1,126 @@
+"""A student sees the figure that an answer names, inside their own conversation and nowhere else (#652)."""
+import json
+
+import pytest
+
+from lamb import figure_links
+from lamb.completions import main as runner
+from lamb.library import settings
+from lamb.lti_activity_manager import LtiActivityManager
+from lamb.modules.chat.service import ChatModuleService
+from tests.test_admin_keys import place  # noqa: F401
+from tests.test_fixed_document import tutor
+from tests.test_knowledge_bases_in_lamb import base, call, library, prepare, school  # noqa: F401
+from tests.test_student_uploads import enter, new_chat, send
+
+GUIDE = "# Mills\n\nThe waterwheel turns the millstone.\n\n![A wheel](images/img_001.png) ![](images/img_002.png)"
+PICTURE = b"\x89PNG\r\n\x1a\n synthetic"
+
+
+@pytest.fixture
+def lesson(school, monkeypatch):  # noqa: F811
+    """An activity whose assistant searches a Knowledge Base with a figure. The model answers with ``answer``."""
+    lib, (item,) = library(school, "member", GUIDE)
+    folder = settings.CONTENT_DIR / str(school["orgs"]["home"]) / lib / item / "content" / "images"
+    folder.mkdir()
+    for number in (1, 2):
+        (folder / f"img_00{number}.png").write_bytes(PICTURE)
+    kb = base(school)
+    call(school, "member", "POST", f"/kb/{kb}/documents", library_id=lib, item_ids=[item])
+    prepare()
+    code = figure_links.code(item, "img_001.png")
+    state = {"asked": [], "answer": f"Look: ![A wheel](figure:{code}) ![Invented](figure:{'0' * 12})", "code": code,
+             "lib": lib, "item": item, "kb": kb}
+    original = runner.load_and_validate_plugins
+
+    async def connector(messages, **_):
+        state["asked"].append(messages)
+
+        async def stream():
+            for part in (state["answer"][:20], state["answer"][20:]):
+                yield "data: " + json.dumps({"choices": [{"delta": {"content": part}, "finish_reason": None}]}) + "\n\n"
+            yield "data: " + json.dumps({"choices": [{"delta": {}, "finish_reason": "stop"}]}) + "\n\ndata: [DONE]\n\n"
+        return stream()
+
+    def plugins(config):
+        pps, connectors, rag = original(config)
+        return pps, {**connectors, config["connector"]: connector}, rag
+
+    monkeypatch.setattr(runner, "load_and_validate_plugins", plugins)
+    state["assistant"] = tutor(school, None, kb)
+    state["activity"] = LtiActivityManager().configure_activity(
+        f"figures-{item}", school["orgs"]["home"], [state["assistant"]], school["people"]["member"][0]["email"],
+        activity_name="Mills", chat_visibility_enabled=False)
+    return {**school, **state, "state": state}
+
+
+def ask(lesson, api, cid, text="Which waterwheel?"):
+    answer, _ = send(lesson, api, cid, text)
+    assert answer.status_code == 200 and '"done"' in answer.text.replace(" ", ""), answer.text
+    return lesson["client"].get(f"{api}/chats/{cid}").json()["messages"]
+
+
+def test_the_figure_opens_only_in_the_conversation_that_shows_it(lesson):
+    client, code = lesson["client"], lesson["code"]
+    api = enter(lesson, "ana")
+    cid = new_chat(lesson, api, "assistant")
+    said = ask(lesson, api, cid)[-1]
+    prompt = lesson["state"]["asked"][-1][-1]["content"]
+    # The model may link the figure that has a description. It never gets the place of the file.
+    assert f"![A wheel](figure:{code})" in prompt and figure_links.REQUEST in prompt
+    assert prompt.count("(figure:") == 2 and "images/" not in prompt and lesson["item"] not in prompt
+    assert said["content"] == lesson["answer"] and said["figures"] == [{"code": code, "source": "Mills"}]
+
+    figure = f"{api}/chats/{cid}/figures/{code}"
+    seen = client.get(figure)
+    assert (seen.status_code, seen.content, seen.headers["content-type"]) == (200, PICTURE, "image/png")
+    assert (seen.headers["x-content-type-options"], seen.headers["cache-control"]) == ("nosniff", "no-store")
+    for other in ("0" * 12, figure_links.code(lesson["item"], "img_002.png"), "img_001.png"):
+        assert client.get(f"{api}/chats/{cid}/figures/{other}").status_code == 404
+    # Another conversation, another student and nobody at all.
+    assert client.get(f"{api}/chats/{new_chat(lesson, api, 'assistant')}/figures/{code}").status_code == 404
+    enter(lesson, "berta")
+    assert client.get(figure).status_code == 404
+    client.cookies.clear()
+    assert client.get(figure).status_code == 401
+    # The teacher reads the description in the transcript.
+    shown = json.dumps(ChatModuleService().get_dashboard_chat_detail(lesson["activity"], cid))
+    assert "[Figure: A wheel]" in shown and "figure:" not in shown
+
+
+def test_a_figure_that_is_withdrawn_no_longer_opens(lesson):
+    client, code = lesson["client"], lesson["code"]
+    root = f"/creator/libraries/{lesson['lib']}/items/{lesson['item']}"
+    member = lesson["people"]["member"][1]
+    api = enter(lesson, "carla")
+    cid = new_chat(lesson, api, "assistant")
+    ask(lesson, api, cid)
+    figure = f"{api}/chats/{cid}/figures/{code}"
+
+    def describe(words):
+        assert client.put(root, headers=member, json={"figures": {"img_001.png": words}}).status_code == 200
+
+    describe("")
+    assert client.get(figure).status_code == 404
+    describe(None)
+    assert client.get(figure).status_code == 200
+    assert client.delete(root, headers=member).status_code == 200
+    assert client.get(figure).status_code == 404
+
+
+def test_other_readers_are_not_offered_links(lesson):
+    from lamb import access_keys, conversations
+    from contextlib import closing
+    db = lesson["db"]
+    key = access_keys.for_activity(db, lesson["activity"]["id"])
+    with closing(db.get_connection()) as connection, connection:
+        cid = conversations.new(connection.cursor(), db.table_prefix, key, lesson["assistant"])
+
+    async def turn():
+        async for _ in await conversations.turn(db, key, cid, "Which waterwheel?", 0, "11111111-1111-4111-8111-111111111111"):
+            pass
+
+    import asyncio
+    asyncio.run(turn())
+    prompt = lesson["state"]["asked"][-1][-1]["content"]
+    assert "[Figure: A wheel]" in prompt and "figure:" not in prompt

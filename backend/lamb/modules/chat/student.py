@@ -468,7 +468,7 @@ def detail(activity: int, cid: UUID, request: Request):
                                    conversations.NOW() - r["pending_since"] < conversations.LEASE_SECONDS),
             "archived": bool(r["archived"]),
             "read_only": r["read_only"],
-            "messages": conversations.messages(r),
+            "messages": conversations.messages(r, figures=True),
             "attachments": conversations.attachments(db, p, cid),
         }
 
@@ -492,6 +492,21 @@ def download_attachment(activity: int, cid: UUID, file_id: UUID, request: Reques
                 "X-Content-Type-Options": "nosniff",
             },
         )
+
+
+@router.get("/{activity}/chats/{cid}/figures/{code}")
+def answer_figure(activity: int, cid: UUID, code: str, request: Request):
+    """A figure of the course documents that an answer in this conversation shows (#652)."""
+    from lamb import conversations
+    from lamb.knowledge import figures
+    uid = session(request, activity)
+    with database() as (db, p):
+        shown = conversations.figure(find_chat(db, p, cid, uid, activity, read_only_ok=True), code)
+    picture = shown and figures.open_cited(shown)
+    if not picture:
+        raise HTTPException(404, "Figure unavailable")
+    return Response(picture[1], media_type=picture[0],
+                    headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 # Room for the form's own lines around the file.
@@ -696,7 +711,8 @@ async def turn(activity: int, cid: UUID, body: Turn, request: Request):
 
     try:
         events = await conversations.turn(LambDatabaseManager(), key, cid, body.content, body.revision,
-                                          body.request_id, guard=guard, attachments=body.attachments, pictures=pictures)
+                                          body.request_id, guard=guard, attachments=body.attachments, pictures=pictures,
+                                          show_figures=True)
     except HTTPException:
         forget_draft_title()
         raise
