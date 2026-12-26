@@ -6,9 +6,10 @@ Conversations do not store these pictures.
 """
 from base64 import b64encode
 
-from lamb import conversations
+from lamb import conversations, figure_links
 from lamb.completions.passage_sources import one_line
-from lamb.knowledge import embeddings
+from lamb.knowledge import access, embeddings
+from lamb.library.database.connection import get_session_direct
 from lamb.library.figure_descriptions import KINDS, MAX_PICTURE
 from lamb.library.services import content_service
 from lamb.logging_config import get_logger
@@ -39,6 +40,7 @@ def of(hits, name_of) -> list[dict]:
         for description, _, name in content_service.FIGURE.findall(hit.text):
             where = (hit.organization_id, hit.library_id, hit.item_id)
             found.setdefault((hit.item_id, name), {
+                "kb": hit.kb_id, "code": figure_links.code(hit.item_id, name),
                 "where": where, "name": name, "source": name_of(hit), "description": one_line(description)})
     return sorted(found.values(), key=lambda figure: not figure["description"])
 
@@ -53,6 +55,21 @@ def _read(figure: dict) -> tuple[str, bytes] | None:
     if not kind or path.stat().st_size > MAX_PICTURE:
         return None
     return kind, path.read_bytes()
+
+
+def open_cited(figure: dict) -> tuple[str, bytes] | None:
+    """A figure that an answer shows, while its document exists and the Knowledge Base can read the Library."""
+    _, library, item = figure["where"]
+    with get_session_direct() as db:
+        # The files of a deleted document can take a while to go.
+        if content_service.get_content_item(db, item) is None:
+            return None
+    if library not in access.readable(figure["kb"], [library]):
+        return None
+    try:
+        return _read(figure)
+    except (OSError, ValueError):
+        return None
 
 
 def attach(messages: list[dict], figures: list[dict], preview: bool = False) -> list[dict]:

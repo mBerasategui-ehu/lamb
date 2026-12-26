@@ -1,7 +1,7 @@
 <script>
 	import { onMount, tick } from 'svelte';
 	import { _, locale, initI18n, waitLocale } from '$lib/i18n.js';
-	import { activityClient, messageLimit, messageTooLong, turnId } from '$lib/studentChat.js';
+	import { activityClient, messageLimit, messageTooLong, turnId, withFigures } from '$lib/studentChat.js';
 	import { savedAnswer } from '$lib/savedAnswer.js';
 	import ChatMarkdown from '$lib/ChatMarkdown.svelte';
 	import { EditOutline, PlusOutline, ArchiveOutline, UndoOutline, OpenSidebarOutline, CloseOutline,
@@ -11,7 +11,7 @@
 
 	let ready = $state(false), busy = $state(false), sidebar = $state(false), archived = $state(false);
 	/** @typedef {{id:string,message_id:string,filename:string,mime:string,truncated?:boolean}} ChatFile */
-	/** @typedef {{id:string,role:string,content:string,interrupted?:boolean}} Message */
+	/** @typedef {{id:string,role:string,content:string,interrupted?:boolean,figures?:{code:string,source:string}[]}} Message */
 	/** @typedef {{id:string,assistant_id:number,title:string,archived:boolean,read_only?:boolean}} Summary */
 	/** @typedef {Summary & {revision:number,answer_pending?:boolean,attachments:ChatFile[],messages:Message[]}} Chat */
 	/** @type {{id:number,name:string}[]} */
@@ -67,6 +67,12 @@
 		'uploadsOff','tooLarge','fileType','noPictures','imageRejected','imageUnavailable','noText','readerBusy','tooManyFiles','conversationFull'];
 	const selectedLimit = $derived(uploads.assistant_limits?.[String(chat?.assistant_id ?? assistant)] ?? uploads.limit_bytes);
 	const readsPictures = $derived(uploads.pictures.includes(chat?.assistant_id ?? assistant));
+	const figures = $derived((chat?.messages || []).flatMap(message => message.figures || []));
+	/** @param {Message} message */
+	function readable(message) {
+		if (typeof message.content !== 'string') return '';
+		return message.role === 'assistant' ? withFigures(message.content, figures, code => client().figure(chat?.id || '', code)) : message.content;
+	}
 	/** @param {string} id */
 	const shownWith = (id) => (chat?.attachments || []).filter(f => f.message_id === id);
 	const elsewhere = $derived((chat?.attachments || []).filter(f => f.message_id && !(chat?.messages || []).some(m => m.id === f.message_id)));
@@ -364,13 +370,13 @@
 				{#if message.role === 'user' || message.role === 'assistant'}
 					<article class:mine={message.role==='user'}>
 						<h2>{#if message.role==='assistant'}<img src="/img/lamb_icon.png" alt=""/>{/if}{message.role === 'user' ? t('you') : assistantName || t('assistant')}</h2>
-						<ChatMarkdown {sites} text={typeof message.content === 'string' ? message.content : ''}/>
+						<ChatMarkdown {sites} text={readable(message)}/>
 						{#if message.interrupted}<p class="stopped-answer">{t('answerStopped')}</p>{/if}
 						{#each shownWith(message.id) as file (file.id)}
 							<a class="attachment" href={client().attachment(chat?.id || '',file.id)} download={file.filename}><PaperClipOutline size="sm"/>{file.filename}</a>
 						{/each}
 						{#if message.role==='assistant'}
-							<button class="icon copy" title={t('copy')} aria-label={t('copy')} disabled={locked} onclick={() => copy(message.content)}><FileCopyOutline size="sm"/></button>
+							<button class="icon copy" title={t('copy')} aria-label={t('copy')} disabled={locked} onclick={() => copy(withFigures(message.content))}><FileCopyOutline size="sm"/></button>
 						{/if}
 					</article>
 				{/if}
@@ -380,7 +386,7 @@
 			{/each}
 			{#if question}
 				<article class="mine"><h2>{t('you')}</h2><ChatMarkdown {sites} text={question} streaming/></article>
-				<article><h2><img src="/img/lamb_icon.png" alt=""/>{assistantName}</h2><ChatMarkdown {sites} text={reply} streaming/></article>
+				<article><h2><img src="/img/lamb_icon.png" alt=""/>{assistantName}</h2><ChatMarkdown {sites} text={withFigures(reply)} streaming/></article>
 			{/if}
 		</section>
 		<footer>

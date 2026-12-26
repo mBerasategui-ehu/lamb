@@ -441,10 +441,12 @@ async def run_lamb_assistant(
     key,
     scenario_snapshot: dict | None = None,
     defer_stream_finish: bool = False,
+    show_figures: bool = False,
 ):
     """
     Implements a non WS version of create completion.
 
+    ``show_figures`` is for a reader that can open the figures an answer links to (lamb.figure_links).
     ``key`` is the access key the call is made with (lamb.access_keys): the activity's for the
     student chat and file evaluation, the Creator session's for the Creator chat, a teacher's
     or an administrator's for the OpenAI-compatible routes. It must open the assistant. The
@@ -514,6 +516,8 @@ async def run_lamb_assistant(
             pps, connectors, rag_processors = load_and_validate_plugins(plugin_config)
         document = await fixed_document.for_completion(plugin_config, assistant_details, conversation)
         rag_context = await get_rag_context(request, rag_processors, plugin_config["rag_processor"], assistant_details)
+        if show_figures and isinstance(rag_context, dict) and rag_context.get("linked_context"):
+            rag_context = {**rag_context, "context": rag_context["linked_context"]}
         messages = process_completion_request(request, assistant_details, plugin_config, rag_context, pps, document)
         if document:
             await fixed_document.check_window(plugin_config, assistant_details, messages)
@@ -608,6 +612,8 @@ async def run_lamb_assistant(
                 media_type="text/event-stream",
                 headers=final_headers
             )
+            if show_figures:
+                streamed.figures = found or []
             if settle_after_save:
                 streamed.finish_stream = finish_stream
                 streamed.usage_out = usage_out

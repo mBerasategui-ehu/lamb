@@ -25,6 +25,7 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 
+from lamb import figure_links
 from lamb.completions.provider_error import ProviderFailure
 from lamb.attachment_text import ReaderUnavailable
 from lamb.completions.stream_text import ErrorEvent, ReplyText
@@ -257,18 +258,28 @@ def assistants_of(c, p, conversation_id) -> set:
     return ({own[0]} if own else set()) | older
 
 
-def messages(row) -> list:
-    """The line of messages the conversation stands on, as a reader sees it."""
+def messages(row, figures=False) -> list:
+    """The line of messages the conversation stands on, as a reader sees it. ``figures`` leaves the links to
+    them in the text, for a reader that opens them through ``figure``."""
     result = []
     for message in selected_messages(json.loads(row["chat"])):
         if message["role"] not in {"user", "assistant"}:
             continue
         content = message_text(message.get("content"))
         entry = {"id": message["id"], "role": message["role"], "content": content}
+        if figures and message.get("figures") and isinstance(message["content"], str):
+            entry.update(content=message["content"], figures=[
+                {"code": code, "source": figure["source"]} for code, figure in message["figures"].items()])
         if message.get("interrupted"):
             entry["interrupted"] = True
         result.append(entry)
     return result
+
+
+def figure(row, code):
+    """Where the figure is that an answer of this conversation shows, or ``None``."""
+    return next((message["figures"][code] for message in selected_messages(json.loads(row["chat"]))
+                 if code in (message.get("figures") or {})), None)
 
 
 def attachments(c, p, conversation_id) -> list:
@@ -477,7 +488,7 @@ class TurnReceipt:
 
 
 async def turn(db, key, conversation_id, content, revision, request_id, *, guard=None, attachments=(),
-               pictures=True, receipt=None):
+               pictures=True, receipt=None, show_figures=False):
     """Store the question, ask the model, store the answer. Returns an async iterator of events:
     ("delta", text) while the answer arrives, then ("done", None) or ("error", "interrupted").
 
@@ -528,6 +539,7 @@ async def turn(db, key, conversation_id, content, revision, request_id, *, guard
                 (row["id"],),
             ).fetchone() is not None
     assistant_id = row["assistant_id"]
+    offered = []
 
     def settle(answer_text=None, interrupted=False, *, rejected=False):
         """Store what came back, once, and release the conversation."""
@@ -546,7 +558,9 @@ async def turn(db, key, conversation_id, content, revision, request_id, *, guard
                     WHERE conversation_id=? AND message_id=?""", (row["id"], request_id))
             elif answer_text:
                 saved = json.loads(current[0])
-                _append(saved, str(uuid4()), "assistant", answer_text, **({"interrupted": True} if interrupted else {}))
+                shown = figure_links.cited(answer_text, offered)
+                _append(saved, str(uuid4()), "assistant", answer_text, **({"interrupted": True} if interrupted else {}),
+                        **({"figures": shown} if shown else {}))
                 c.execute(f"""UPDATE {p}conversations SET chat=?, revision=revision+1, updated_at=?, pending_key=NULL,
                     pending_since=NULL WHERE id=? AND pending_key=?""", (pack(saved), NOW(), row["id"], lease))
             else:
@@ -574,7 +588,9 @@ async def turn(db, key, conversation_id, content, revision, request_id, *, guard
         from starlette.concurrency import run_in_threadpool
         said = await run_in_threadpool(what_was_said) if has_files else what_was_said()
         answer = await run_lamb_assistant({"messages": said, "stream": True},
-                                          assistant_id, conversation=Conversation("core", row["id"], str(key.id)), key=key)
+                                          assistant_id, conversation=Conversation("core", row["id"], str(key.id)), key=key,
+                                          **({"show_figures": True} if show_figures else {}))
+        offered = getattr(answer, "figures", None) or []
         status = getattr(answer, "status_code", 500)
         if status >= 500:
             raise ProviderFailure(timeout=status == 504)
