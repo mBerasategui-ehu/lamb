@@ -66,6 +66,17 @@ def test_a_preview_names_the_figures_without_their_data(tutor):
     assert "base64" not in json.dumps(seen) and not tutor.sent
 
 
+def refusal(status, **body):
+    response = httpx.Response(status, request=httpx.Request("POST", "http://model.invalid"))
+    return sdk.APIStatusError("private detail", response=response, body=body)
+
+
+def test_a_model_that_is_gone_is_not_a_refusal():
+    assert openai._refused(refusal(404, message="No endpoints found that support image input"))
+    assert not openai._refused(refusal(404, code="model_not_found"))
+    assert not openai._refused(refusal(429)) and not openai._refused(refusal(401))
+
+
 @pytest.mark.parametrize("stream", [True, False])
 def test_a_model_that_refuses_them_answers_without_them(tutor, stream):
     tutor.setting()
@@ -83,8 +94,7 @@ def test_a_model_that_refuses_them_answers_without_them(tutor, stream):
     async def create(**params):
         asked.append(pictures(params))
         if asked[-1]:
-            response = httpx.Response(400, request=httpx.Request("POST", "http://model.invalid"))
-            raise sdk.APIStatusError("private detail", response=response, body={"message": "content must be a string"})
+            raise refusal(400, message="content must be a string")
         assert PASSAGE in params["messages"][-1]["content"]
         return chunks() if stream else SimpleNamespace(model_dump=lambda: {
             "usage": {}, "choices": [{"index": 0, "message": {"role": "assistant", "content": "The gravel"}, "finish_reason": "stop"}]})

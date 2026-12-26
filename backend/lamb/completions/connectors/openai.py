@@ -99,8 +99,9 @@ def format_conversation_response(messages: list) -> str:
     return "\n".join([f"{msg['role']}: {msg['content']}" for msg in messages])
 
 
-# A provider that cannot use a request. Which part it refused is often not said.
-_REFUSED = (400, 404, 413, 415, 422)
+def _refused(error):
+    """A provider that cannot use a request. It often does not say which part, so the figures may be the cause."""
+    return getattr(error, "status_code", None) in (400, 404, 413, 415, 422) and getattr(error, "code", None) != "model_not_found"
 
 
 def _rejected_image(error):
@@ -450,7 +451,7 @@ async def llm_connect(messages: list, stream: bool = False, body: Dict[str, Any]
             # The SDK error text can include request data. Use the exception type
             # for diagnostics and return only a short failure if retry is exhausted.
             logger.warning("OpenAI request failed for %s (%s)", current_model, type(e).__name__)
-            if with_figures and params_to_use["messages"] is messages and getattr(e, "status_code", None) in _REFUSED:
+            if with_figures and params_to_use["messages"] is messages and _refused(e):
                 logger.warning("The model refused the figures of the documents. Asking without them")
                 return await _make_api_call_with_fallback({**params_to_use, "messages": plain}, attempt_fallback)
             if has_images and _rejected_image(e):
