@@ -1624,7 +1624,7 @@ class LambDatabaseManager:
             baseline_config.get('features', {}).pop(flag, None)
         # Each administrator decides whether a model reads the documents of their own organization.
         for setup in baseline_config.get('setups', {}).values():
-            for setting in ('document_summaries', 'figure_descriptions'):
+            for setting in ('document_summaries', 'figure_descriptions', 'retrieved_images'):
                 setup.get('library', {}).pop(setting, None)
 
         # Modify for non-system organizations

@@ -257,6 +257,11 @@
         "disabled": "Desactivada",
         "imageUnavailable": "La generación de imágenes no está disponible"
       },
+      "retrievedImages": {
+        "label": "Incluir las imágenes de los fragmentos recuperados",
+        "help": "El modelo recibe las figuras de los fragmentos que encuentra, junto con sus descripciones. Cada figura aumenta el coste de una respuesta.",
+        "notAllowed": "Tu organización ya no lo permite. El asistente usa las descripciones de las figuras."
+      },
       "ragProcessor": {
         "label": "Procesador RAG"
       },
@@ -2241,6 +2246,12 @@
     "service": "Modelo rápido actual: {model} ({provider}). Si cambias el modelo rápido en los ajustes de API, cambia quién recibe el texto.",
     "none": "La organización no tiene un modelo rápido que se pueda usar. Elige uno en los ajustes de API. Hasta entonces no se escriben resúmenes.",
     "failed": "No se ha podido leer o guardar este ajuste. Vuelve a intentarlo."
+  },
+  "retrievedImages": {
+    "title": "Figuras para los asistentes",
+    "help": "Un asistente lee las descripciones de las figuras de los fragmentos que encuentra. Si lo permites, el profesorado también puede hacer que un asistente reciba las imágenes. Van al mismo proveedor que el texto de los fragmentos, y cada una aumenta el coste de una respuesta.",
+    "allow": "Permitir que el profesorado envíe a un asistente las figuras de los fragmentos recuperados",
+    "failed": "No se ha podido leer o guardar este ajuste. Inténtalo de nuevo."
   },
   "figureDescriptions": {
     "title": "Descripciones de las figuras",

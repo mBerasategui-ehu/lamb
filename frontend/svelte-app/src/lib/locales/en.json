@@ -432,6 +432,11 @@
         "disabled": "Disabled",
         "imageUnavailable": "Image generation is not available"
       },
+      "retrievedImages": {
+        "label": "Include images from retrieved passages",
+        "help": "The model receives the figures of the passages it finds, along with their descriptions. Each figure adds to the cost of an answer.",
+        "notAllowed": "Your organization no longer allows this. The assistant uses the descriptions of the figures."
+      },
       "ragProcessor": {
         "label": "RAG Processor"
       },
@@ -2240,6 +2245,12 @@
     "allow": "Send the text of the imported documents to write a summary",
     "service": "Fast model now: {model} ({provider}). A change of the fast model in the API settings changes who receives the text.",
     "none": "The organization has no fast model that can be used. Choose one in the API settings. Until then, no summaries are written.",
+    "failed": "Could not read or save this setting. Try again."
+  },
+  "retrievedImages": {
+    "title": "Figures for the assistants",
+    "help": "An assistant reads the descriptions of the figures in the passages it finds. If you allow it, a teacher can also let an assistant receive the pictures. They go to the same provider as the text of the passages, and each one adds to the cost of an answer.",
+    "allow": "Let teachers send the figures of the retrieved passages to an assistant",
     "failed": "Could not read or save this setting. Try again."
   },
   "figureDescriptions": {

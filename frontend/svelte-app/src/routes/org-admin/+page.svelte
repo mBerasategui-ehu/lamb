@@ -35,7 +35,7 @@
     import { getLambApiUrl } from '$lib/config';
     import LibraryPlugins from '$lib/components/admin/LibraryPlugins.svelte';
     import OrgEmbeddings from '$lib/components/admin/OrgEmbeddings.svelte';
-    import OrgDocumentSummaries from '$lib/components/admin/OrgDocumentSummaries.svelte';
+    import OrgLibraryPermission from '$lib/components/admin/OrgLibraryPermission.svelte';
     import OrgFigureDescriptions from '$lib/components/admin/OrgFigureDescriptions.svelte';
     
     // Import shared admin components
@@ -3684,8 +3684,9 @@
                         <!-- Knowledge Base Settings Tab -->
                         {#if settingsSubView === 'kb'}
                         <OrgEmbeddings orgSlug={targetOrgSlug} />
-                        <OrgDocumentSummaries orgSlug={targetOrgSlug} />
+                        <OrgLibraryPermission name="document-summaries" text="documentSummaries" orgSlug={targetOrgSlug} />
                         <OrgFigureDescriptions orgSlug={targetOrgSlug} />
+                        <OrgLibraryPermission name="retrieved-images" text="retrievedImages" orgSlug={targetOrgSlug} />
                         <div class="bg-white overflow-hidden shadow rounded-lg">
                             <div class="px-4 py-5 sm:p-6">
                                 <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">Knowledge Base Server</h3>

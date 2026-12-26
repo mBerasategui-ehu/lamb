@@ -336,6 +336,15 @@ class TestAssistantUpdate:
         metadata = json.loads(body["metadata"])
         assert metadata["capabilities"]["vision"] is True
 
+    def test_update_retrieved_images_flag(self, httpx_mock, mock_token):
+        """--retrieved-images changes only itself."""
+        httpx_mock.add_response(json=SAMPLE_ASSISTANT_WITH_METADATA)
+        httpx_mock.add_response(json={"assistant_id": "ast-1", "message": "Updated"})
+        assert runner.invoke(app, ["assistant", "update", "ast-1", "--retrieved-images"]).exit_code == 0
+        metadata = json.loads(json.loads(httpx_mock.get_requests()[-1].content)["metadata"])
+        assert metadata["capabilities"]["retrieved_images"] is True
+        assert metadata["capabilities"].get("vision") is False
+
     def test_update_name_no_metadata_fetch(self, httpx_mock, mock_token):
         """Update --name alone does NOT fetch current metadata."""
         httpx_mock.add_response(json={"assistant_id": "ast-1", "message": "Updated"})

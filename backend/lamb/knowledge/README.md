@@ -16,6 +16,7 @@ Knowledge Bases on the old KB Server still work for the assistants that use them
 | `worker.py` | Prepares queued documents, in the LAMB worker that owns the Library queue |
 | `search.py` | Finds passages |
 | `completion.py` | What `context_aware_rag` gives to the assistant |
+| `figures.py` | The pictures of those passages, for an assistant that may receive them |
 | `access.py` | Which Libraries a Knowledge Base may answer from |
 
 ## Rules
@@ -34,6 +35,12 @@ A passage starts at a heading or a paragraph and knows its headings and physical
 ## Search
 
 Vectors are kept in the Library's SQLite file, one block for each document. The search compares all of them, so it is exact and a new document needs no index. With 50,000 passages of 1,536 numbers it took about 70 ms on a laptop, without the call to the provider.
+
+## Figures
+
+An assistant reads the description of each figure in the passages it finds. It also receives the picture when `setups.default.library.retrieved_images` is true in the organization, the assistant has `capabilities.vision` and `capabilities.retrieved_images`, and the OpenAI connector answers. All of it is checked for every answer.
+
+Each figure goes once, after the question, with the source and the description that its passage has. An answer takes up to 6 figures and 20 MB, those with a description first. A figure that a teacher left out of the document is not sent. If the model refuses the request, LAMB asks again without the figures. The pictures are not stored in the conversation, and later turns do not repeat them.
 
 ## Choosing the model
 

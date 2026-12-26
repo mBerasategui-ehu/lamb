@@ -61,6 +61,7 @@ export function createAssistantFormState() {
 
 		// --- Capabilities ---
 		visionEnabled: false,
+		retrievedImages: false,
 
 		// --- Knowledge Base state ---
 		/** @type {any[]} */
@@ -141,6 +142,7 @@ export function resetFormFieldsToDefaults(form, getAvailableModels) {
 	form.selectedKnowledgeBases = [];
 	form.fixedDocument = '';
 	form.visionEnabled = false;
+	form.retrievedImages = false;
 }
 
 /**
@@ -200,12 +202,14 @@ export function populateFormFields(form, data, getAvailableModels, preserveDescr
 			}
 		}
 
+		form.retrievedImages = metadata?.capabilities?.retrieved_images === true;
 		// Vision capability
 		try {
 			form.visionEnabled = metadata?.capabilities?.vision || false;
 		} catch (e) {
 			console.warn('Failed to parse vision capability from metadata:', e);
 			form.visionEnabled = false;
+	form.retrievedImages = false;
 		}
 	} else {
 		console.warn('[populateFormFields] Config not initialized yet, skipping dropdown population');

@@ -225,7 +225,7 @@
     }
   },
   "document_hashes": {
-    "en/assistants.md": "12fb69b5d234f28c418044570ddec97c395d723adbb82a5737c64c789eececf6",
+    "en/assistants.md": "82a74f719d17148c7487aa8b46080ff1be606e49c6d8bf18b7818a6a43864e5c",
     "en/collaboration.md": "4b8f9cf971c062f4e7dca521d50fd21633630d3fe85815294163c6966688b477",
     "en/getting-started.md": "3baab248dd49d608e29d64a96cbba3fbc998a1b32693defe4b605d1045352099",
     "en/glossary.md": "6c925dd00ec831b1218867ab144e80ea95149cca413b5ec53b4aa92058e55b0a",
@@ -306,5 +306,5 @@
     "eu/design-rubrics.md": "ec95daab787b10e1ac8416fd6a302a5874c322eea6e9ff22d56a0c65e6d2c31b",
     "eu/design-publishing.md": "6445c8dc59d71c6891f8e79c8d2c5afb0d8196c4a8fd5193058f66527fe0d85b"
   },
-  "revision": "257ee8548f9fbaa3265a93ad200774d4d733fc8c5e70174f55b7d77134f89b92"
+  "revision": "24648764f0c06956180afe476985fb94b4f58dbd6289ded3f1fd25aba0e94bde"
 }

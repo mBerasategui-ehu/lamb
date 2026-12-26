@@ -66,6 +66,13 @@ context_aware_rag rewrites only follow-up questions that depend on earlier turns
 organization's small fast model it searches with the last message.
 Rerun the same test before you call it fixed.
 
+When the passage is found but the answer depends on what its figure shows, first check the description of the figure with `lamb library figures LIBRARY_ID ITEM_ID` and offer to correct it. If words are not enough, propose sending the pictures too. `capabilities.retrieved_images` in `lamb assistant config` says whether the organization allows it.
+
+```aac-command
+lamb assistant update ASSISTANT_ID --vision --retrieved-images
+lamb assistant update ASSISTANT_ID --no-retrieved-images
+```
+
 ## If the assistant has a fixed document
 
 `fixed_document` in the saved metadata is the ID of a library document that every answer receives whole. `lamb document list assistant ASSISTANT_ID` returns it to read. Unrelated edits keep it. To change it use `--fixed-document ITEM_ID`, and to take it out `--no-fixed-document`. An answer that ignores the document is a matter of instructions, not of retrieval. When the document is long and each question needs only a part, propose a knowledge base. When every answer needs all of a short document, propose the fixed document instead of a higher top-k.

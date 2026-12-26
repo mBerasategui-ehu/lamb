@@ -68,6 +68,7 @@ Click the Edit tab. Same form as creation. On the right panel:
 - Toggle Vision Capability
 - Select RAG Processor and configure options
 - Choose Knowledge Bases (checkboxes appear when RAG is selected)
+- Turn on **Include images from retrieved passages** if the answers depend on the figures (needs Vision and the permission of the organization)
 
 Click Save Changes when done.
 

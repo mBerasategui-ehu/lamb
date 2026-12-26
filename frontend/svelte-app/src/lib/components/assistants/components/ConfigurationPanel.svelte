@@ -30,6 +30,7 @@
 		attachmentLimit = $bindable(/** @type {number|undefined} */ (undefined)),
 		selectedRagProcessor = $bindable(''),
 		visionEnabled = $bindable(false),
+		retrievedImages = $bindable(false),
 		RAG_Top_k = $bindable(3),
 		ownedKnowledgeBases = [],
 		sharedKnowledgeBases = [],
@@ -256,5 +257,19 @@
 			loadingKnowledgeBases={loadingKnowledgeBases}
 			knowledgeBaseError={knowledgeBaseError}
 		/>
+		{#if selectedRagProcessor === 'context_aware_rag' && visionEnabled}
+			{@const permitted = $assistantConfigStore?.systemCapabilities?.retrieved_images === true}
+			<!-- A saved choice stays in view without the permission, to take it out. -->
+			{#if permitted || retrievedImages}
+				<label class="flex items-start gap-2 text-sm">
+					<input type="checkbox" bind:checked={retrievedImages} {onchange}
+						class="mt-1 rounded border-gray-300 text-brand focus:ring-brand" />
+					<span>
+						<span class="block font-medium text-gray-800">{$_('assistants.form.retrievedImages.label')}</span>
+						<span class="block text-gray-600">{$_('assistants.form.retrievedImages.' + (permitted ? 'help' : 'notAllowed'))}</span>
+					</span>
+				</label>
+			{/if}
+		{/if}
 	{/if}
 </fieldset>
