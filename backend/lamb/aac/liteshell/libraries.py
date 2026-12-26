@@ -116,6 +116,22 @@ async def _used_by(http, root, **document):
         return {}
 
 
+# What a card says about the model that receives something.
+RECIPIENTS = {"library.describe-figure": "figures go to", "library.summarize": "text goes to"}
+
+
+async def _send(ctx, key, route):
+    """Only to the model that the card named."""
+    model, _, provider = (ctx.approved or {}).get(RECIPIENTS[key], "").rpartition(" (")
+    try:
+        return await ctx.http.post(route, **({"json": {"provider": provider[:-1], "model": model}} if model else {}))
+    except ValueError as error:
+        if "recipient_changed" not in str(error):
+            raise
+        raise ValueError("The organization uses another model now, so nothing was sent. "
+                         "Propose it again: the new card shows which model receives it.") from None
+
+
 async def _move(http, root, kind, action, options):
     if action == "move":
         return await http.get(root + "/move")
@@ -164,14 +180,14 @@ async def execute(ctx, key, args, options):
         if action == "figures":
             return await http.get(f"{root}/items/{item}/figures")
         if action == "describe-figure":
-            return await http.post(f"{root}/items/{item}/figures/{quote(args[2], safe='')}/description")
+            return await _send(ctx, key, f"{root}/items/{item}/figures/{quote(args[2], safe='')}/description")
         if action == "update-item":
             body = {name: options[name] for name in ("title", "summary") if name in options}
             if "figure" in options:
                 body["figures"] = {options["figure"]: options.get("description")}
             return await http.put(f"{root}/items/{item}", json=body)
         if action == "summarize":
-            return await http.post(f"{root}/items/{item}/summary")
+            return await _send(ctx, key, f"{root}/items/{item}/summary")
         if action == "delete-item":
             return await http.delete(f"{root}/items/{item}")
         title = options.get("title", options["url"])
@@ -253,10 +269,12 @@ async def names(http, key, args, options=None):
                 listed = await http.get(f"{root}/items/{quote(args[1], safe='')}/figures")
                 found |= {f"figure {row['name']}": row["description"] for row in listed["figures"]
                           if row["name"] == options["figure"]}
-        if key == "library.describe-figure":
+        if key in RECIPIENTS:
             with suppress(Exception):
-                model = (await http.get(f"{root}/items/{quote(args[1], safe='')}/figures"))["service"]
-                found["figures go to"] = f"{model['model']} ({model['provider']})"
+                route = f"{root}/items/{quote(args[1], safe='')}"
+                model = ((await http.get(route + "/figures"))["service"] if key == "library.describe-figure"
+                         else (await http.get(route))["summary_service"])
+                found[RECIPIENTS[key]] = f"{model['model']} ({model['provider']})"
         if key in ("library.delete", "library.delete-item"):
             document = {"item_id": args[1]} if key == "library.delete-item" else {}
             found |= {f"uses {args[-1]}": uses for uses in (await _used_by(http, root, **document)).values()}

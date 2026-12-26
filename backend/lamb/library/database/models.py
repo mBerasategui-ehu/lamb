@@ -148,6 +148,23 @@ class DocumentSummary(Base):
     problem = Column(String, nullable=True)
     attempts = Column(Integer, nullable=False, default=0)
     next_attempt = Column(DateTime, nullable=False, default=_utcnow)
+    # Which request a late answer belongs to.
+    request_id = Column(String, nullable=True)
+    # The model that the teacher saw before asking, as JSON. Empty if LAMB asked when it imported the document.
+    recipient = Column(String, nullable=True)
+
+
+class DocumentText(Base):
+    """A fixed document as a saved conversation received it on its first turn (#763).
+
+    The conversation keeps the digest. Conversations with the same text share the row, and it goes with the document.
+    """
+
+    __tablename__ = "document_texts"
+
+    item_id = Column(String, ForeignKey("content_items.id", ondelete="CASCADE"), primary_key=True)
+    digest = Column(String, primary_key=True)
+    text = Column(Text, nullable=False)
 
 
 class ImportJob(Base):

@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from lamb import access_keys, conversations
 from lamb.completions import fixed_document, main as runner
 from lamb.completions.conversation_state import Conversation, PromptContext
+from lamb.library import settings
 from lamb.library.database.connection import get_session_direct
 from lamb.library.database.models import ContentItem
 from lamb.lti_activity_manager import LtiActivityManager
@@ -200,6 +201,47 @@ def test_a_conversation_keeps_the_document_it_started_with(school, model):  # no
     ask(plain, question)
     change(sheet_b)
     assert ask(plain, question, "Yes.", question)[1][0]["content"] == "Be brief."
+
+
+def test_a_saved_conversation_keeps_the_text_of_its_first_turn(school, model):  # noqa: F811
+    lib, (rules,) = library(school, "member", "# Rules\n\nHand in on Friday. ![Two boats](images/img_001.png)")
+    folder = settings.CONTENT_DIR / str(school["orgs"]["home"]) / lib / rules / "content" / "images"
+    folder.mkdir()
+    (folder / "img_001.png").write_bytes(b"synthetic")
+    assistant, db = tutor(school, rules), school["db"]
+    activity = LtiActivityManager().configure_activity(f"a-{uuid4().hex}", school["orgs"]["home"], [assistant],
+                                                       school["people"]["member"][0]["email"], activity_name="Lab")
+    key = access_keys.for_activity(db, activity["id"])
+
+    def chat():
+        with closing(db.get_connection()) as connection:
+            made = conversations.new(connection.cursor(), db.table_prefix, key, assistant)
+            connection.commit()
+        return Conversation("core", made, str(key.id))
+
+    def prompt(conversation, *turns):
+        return model(assistant, *turns, conversation=conversation, key=key)[1][0]["content"]
+
+    def web(method, **options):
+        found = school["client"].request(method, f"/creator/libraries/{lib}/items/{rules}",
+                                         headers=school["people"]["member"][1], **options)
+        assert found.status_code == 200, found.text
+
+    def correct(**changes):
+        web("PUT", json=changes)
+
+    monday, tuesday = chat(), chat()
+    first = prompt(monday, "When?")
+    assert "[Figure: Two boats]" in first and prompt(tuesday, "When?") == first
+    correct(title="House rules", figures={"img_001.png": "Three boats"})
+    assert prompt(monday, "When?", "Yes.", "Sure?") == first
+    new = prompt(chat(), "When?")
+    assert "Title: House rules" in new and "[Figure: Three boats]" in new
+    # The owner still has to be able to open the document.
+    web("DELETE")
+    with pytest.raises(HTTPException) as refused:
+        prompt(monday, "When?", "Yes.", "Sure?")
+    assert refused.value.status_code == 422
 
 
 def test_a_passage_in_two_knowledge_bases_is_sent_once(school, model):  # noqa: F811

@@ -629,6 +629,8 @@ class AutoWork:
         # Persist reservations and intent before an HTTP call, including before an uncertain crash.
         self.save()
         try:
+            if self.executing:
+                self.agent.shell.approved = (self.task.get('plan') or {}).get('names')
             if batch is None:
                 if key == 'test.run':
                     entry['request_ids'].append(entry['id'])

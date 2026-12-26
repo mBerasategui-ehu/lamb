@@ -2218,6 +2218,7 @@
     "summarizeAgain": "Write it again",
     "sentTo": "The text of the document is sent to {model} ({provider}).",
     "summaryFailed": "Could not ask for the summary. Try again.",
+    "recipientChanged": "The organization uses another model now, so nothing was sent. Look at the model shown here and ask again if you agree.",
     "reason": {
       "not_configured": "Your organization has no fast model. Its administrator can choose one in the API settings.",
       "key_refused": "The provider refused the organization’s key. Tell its administrator.",
@@ -2226,6 +2227,8 @@
       "refused": "The provider refused the text of this document.",
       "no_text": "The document has no text.",
       "too_long": "The document is too long.",
+      "recipient_changed": "The organization uses another model now, so nothing was sent. Look at the model shown here and ask again if you agree.",
+      "outdated": "The earlier summary was written by a model before the descriptions of the figures changed, so it is no longer used. Write one or ask for a new one.",
       "other": "Try again."
     },
     "suggest": "Suggest a description",
@@ -2249,6 +2252,7 @@
     "failed": "Could not read or save this setting. Try again.",
     "problem": {
       "not_configured": "The organization can no longer use the provider chosen for the figures. Its administrator can choose another one.",
+      "recipient_changed": "The organization uses another model now, so nothing was sent. Look at the model shown here and ask again if you agree.",
       "key_refused": "The provider refused the organization’s key. Tell its administrator.",
       "model_missing": "The provider does not have this model.",
       "no_pictures": "This model did not read a picture. Choose one that can see pictures.",

@@ -1,6 +1,6 @@
 # Creator input validation
 
-This checkout registers **309 operations** at **241 paths**. FastAPI declares request bodies for 96 operations. The review accounts for 49 further POST, PUT or PATCH operations without a declared body, including actions that take no body.
+This checkout registers **309 operations** at **241 paths**. FastAPI declares request bodies for 98 operations. The review accounts for 47 further POST, PUT or PATCH operations without a declared body, including actions that take no body.
 
 Use the operation row to find its handler. Plain field names are query parameters unless marked as path or header inputs. A question mark means the field may be omitted. An equals sign introduces the declared default. The body model table below expands JSON model names. The table excludes response models, authentication credentials and example data.
 
@@ -474,30 +474,30 @@ Check library access, allowed import types and the item-to-library association. 
 
 | Operation under `/creator/` | Request | Handler and direct checks |
 | --- | --- | --- |
-| `DELETE libraries/{library_id}/items/{item_id}` | `path library_id string`<br>`path item_id string` | [`delete_item`](../backend/creator_interface/library_router.py#L635)<br>`require_library_access` |
-| `DELETE libraries/{library_id}` | `path library_id string` | [`delete_library`](../backend/creator_interface/library_router.py#L340)<br>`require_library_access` |
-| `GET libraries/cleanup/{receipt}` | `path receipt integer <= 9223372036854775807 > 0` | [`cleanup_status`](../backend/creator_interface/library_router.py#L301) |
-| `GET libraries/plugins` | No declared inputs | [`list_plugins`](../backend/creator_interface/library_router.py#L111) |
-| `GET libraries/{library_id}/export` | `path library_id string` | [`export_library`](../backend/creator_interface/library_router.py#L681)<br>`require_library_access` |
-| `GET libraries/{library_id}/import-config` | `path library_id string` | [`get_import_config`](../backend/creator_interface/library_router.py#L653)<br>`require_library_access` |
-| `GET libraries/{library_id}/items/{item_id}/figures` | `path library_id string`<br>`path item_id string` | [`list_figures`](../backend/creator_interface/library_router.py#L599)<br>`require_library_access` |
-| `GET libraries/{library_id}/items/{item_id}/status` | `path library_id string`<br>`path item_id string` | [`get_item_status`](../backend/creator_interface/library_router.py#L581)<br>`require_library_access` |
-| `GET libraries/{library_id}/items/{item_id}` | `path library_id string`<br>`path item_id string` | [`get_item`](../backend/creator_interface/library_router.py#L562)<br>`require_library_access` |
-| `GET libraries/{library_id}/items` | `path library_id string`<br>`limit? integer >= 1 <= 100 = 20`<br>`offset? integer >= 0 = 0`<br>`status? string or null` | [`list_items`](../backend/creator_interface/library_router.py#L546)<br>`require_library_access` |
-| `GET libraries/{library_id}/uses` | `path library_id string`<br>`item_id? string length <= 64 or null` | [`library_uses`](../backend/creator_interface/library_router.py#L319)<br>`require_library_access` |
-| `GET libraries/{library_id}` | `path library_id string` | [`get_library`](../backend/creator_interface/library_router.py#L207)<br>`require_library_access` |
-| `GET libraries` | No declared inputs | [`list_libraries`](../backend/creator_interface/library_router.py#L193) |
-| `POST libraries/import` | Multipart `file string binary` | [`import_library`](../backend/creator_interface/library_router.py#L119) |
-| `POST libraries/{library_id}/import-url` | `path library_id string`<br>JSON `URLImportRequest` | [`import_url`](../backend/creator_interface/library_router.py#L457)<br>`require_library_access` |
-| `POST libraries/{library_id}/import-youtube` | `path library_id string`<br>JSON `YouTubeImportRequest` | [`import_youtube`](../backend/creator_interface/library_router.py#L499)<br>`require_library_access` |
-| `POST libraries/{library_id}/items/{item_id}/figures/{name}/description` | `path library_id string`<br>`path item_id string`<br>`path name string`<br>No body | [`describe_figure`](../backend/creator_interface/library_router.py#L606)<br>`require_library_access` |
-| `POST libraries/{library_id}/items/{item_id}/summary` | `path library_id string`<br>`path item_id string`<br>No body | [`summarize`](../backend/creator_interface/library_router.py#L626)<br>`require_library_access` |
-| `POST libraries/{library_id}/upload` | `path library_id string`<br>Multipart `file string binary`, `plugin_name? string`, `title? string`, `source_url? string length <= 2048 matches ^https?://\S+$ or null` | [`upload_file`](../backend/creator_interface/library_router.py#L387)<br>`require_library_access` |
-| `POST libraries` | JSON `LibraryCreate` | [`create_library`](../backend/creator_interface/library_router.py#L147) |
-| `PUT libraries/{library_id}/import-config` | `path library_id string`<br>JSON `object`<br>Plugin-dependent settings. Validate access locally and let the library service validate plugin-specific values. | [`update_import_config`](../backend/creator_interface/library_router.py#L663)<br>`require_library_access` |
-| `PUT libraries/{library_id}/items/{item_id}` | `path library_id string`<br>`path item_id string`<br>JSON `ItemCorrection` | [`correct_item`](../backend/creator_interface/library_router.py#L615)<br>`require_library_access` |
-| `PUT libraries/{library_id}/share` | `path library_id string`<br>JSON `LibraryShareToggle` | [`toggle_sharing`](../backend/creator_interface/library_router.py#L367)<br>`require_library_access` |
-| `PUT libraries/{library_id}` | `path library_id string`<br>JSON `LibraryUpdate` | [`update_library`](../backend/creator_interface/library_router.py#L231)<br>`require_library_access` |
+| `DELETE libraries/{library_id}/items/{item_id}` | `path library_id string`<br>`path item_id string` | [`delete_item`](../backend/creator_interface/library_router.py#L649)<br>`require_library_access` |
+| `DELETE libraries/{library_id}` | `path library_id string` | [`delete_library`](../backend/creator_interface/library_router.py#L346)<br>`require_library_access` |
+| `GET libraries/cleanup/{receipt}` | `path receipt integer <= 9223372036854775807 > 0` | [`cleanup_status`](../backend/creator_interface/library_router.py#L307) |
+| `GET libraries/plugins` | No declared inputs | [`list_plugins`](../backend/creator_interface/library_router.py#L117) |
+| `GET libraries/{library_id}/export` | `path library_id string` | [`export_library`](../backend/creator_interface/library_router.py#L695)<br>`require_library_access` |
+| `GET libraries/{library_id}/import-config` | `path library_id string` | [`get_import_config`](../backend/creator_interface/library_router.py#L667)<br>`require_library_access` |
+| `GET libraries/{library_id}/items/{item_id}/figures` | `path library_id string`<br>`path item_id string` | [`list_figures`](../backend/creator_interface/library_router.py#L605)<br>`require_library_access` |
+| `GET libraries/{library_id}/items/{item_id}/status` | `path library_id string`<br>`path item_id string` | [`get_item_status`](../backend/creator_interface/library_router.py#L587)<br>`require_library_access` |
+| `GET libraries/{library_id}/items/{item_id}` | `path library_id string`<br>`path item_id string` | [`get_item`](../backend/creator_interface/library_router.py#L568)<br>`require_library_access` |
+| `GET libraries/{library_id}/items` | `path library_id string`<br>`limit? integer >= 1 <= 100 = 20`<br>`offset? integer >= 0 = 0`<br>`status? string or null` | [`list_items`](../backend/creator_interface/library_router.py#L552)<br>`require_library_access` |
+| `GET libraries/{library_id}/uses` | `path library_id string`<br>`item_id? string length <= 64 or null` | [`library_uses`](../backend/creator_interface/library_router.py#L325)<br>`require_library_access` |
+| `GET libraries/{library_id}` | `path library_id string` | [`get_library`](../backend/creator_interface/library_router.py#L213)<br>`require_library_access` |
+| `GET libraries` | No declared inputs | [`list_libraries`](../backend/creator_interface/library_router.py#L199) |
+| `POST libraries/import` | Multipart `file string binary` | [`import_library`](../backend/creator_interface/library_router.py#L125) |
+| `POST libraries/{library_id}/import-url` | `path library_id string`<br>JSON `URLImportRequest` | [`import_url`](../backend/creator_interface/library_router.py#L463)<br>`require_library_access` |
+| `POST libraries/{library_id}/import-youtube` | `path library_id string`<br>JSON `YouTubeImportRequest` | [`import_youtube`](../backend/creator_interface/library_router.py#L505)<br>`require_library_access` |
+| `POST libraries/{library_id}/items/{item_id}/figures/{name}/description` | `path library_id string`<br>`path item_id string`<br>`path name string`<br>Optional JSON `Recipient or null` | [`describe_figure`](../backend/creator_interface/library_router.py#L612)<br>`require_library_access` |
+| `POST libraries/{library_id}/items/{item_id}/summary` | `path library_id string`<br>`path item_id string`<br>Optional JSON `Recipient or null` | [`summarize`](../backend/creator_interface/library_router.py#L636)<br>`require_library_access` |
+| `POST libraries/{library_id}/upload` | `path library_id string`<br>Multipart `file string binary`, `plugin_name? string`, `title? string`, `source_url? string length <= 2048 matches ^https?://\S+$ or null` | [`upload_file`](../backend/creator_interface/library_router.py#L393)<br>`require_library_access` |
+| `POST libraries` | JSON `LibraryCreate` | [`create_library`](../backend/creator_interface/library_router.py#L153) |
+| `PUT libraries/{library_id}/import-config` | `path library_id string`<br>JSON `object`<br>Plugin-dependent settings. Validate access locally and let the library service validate plugin-specific values. | [`update_import_config`](../backend/creator_interface/library_router.py#L677)<br>`require_library_access` |
+| `PUT libraries/{library_id}/items/{item_id}` | `path library_id string`<br>`path item_id string`<br>JSON `ItemCorrection` | [`correct_item`](../backend/creator_interface/library_router.py#L625)<br>`require_library_access` |
+| `PUT libraries/{library_id}/share` | `path library_id string`<br>JSON `LibraryShareToggle` | [`toggle_sharing`](../backend/creator_interface/library_router.py#L373)<br>`require_library_access` |
+| `PUT libraries/{library_id}` | `path library_id string`<br>JSON `LibraryUpdate` | [`update_library`](../backend/creator_interface/library_router.py#L237)<br>`require_library_access` |
 
 ## Model selection and providers
 
@@ -878,6 +878,7 @@ Check the scope of each dashboard and preserve the assistant and Team owner rule
 | `PurgeOriginalsBody` | `confirm 'purge-private-originals'`, extra fields refused |
 | `QuotaUpdate` | `enabled boolean`, `cost_limit_usd? number or null`, `alert_thresholds? [number] or null` |
 | `Rebuild` | `passage_bytes? integer or null` |
+| `Recipient` | `provider string`, `model string` |
 | `Selection` | `scenario_id? string or null` |
 | `SettingsBody` | `enabled? boolean = false`, `base_url? string = "configured"`, `mode? string = "readonly"`, `write_groups? [string] = []`, `allow_grade_write? boolean = false`, extra fields refused |
 | `SiteMediaSettings` | `max_upload_bytes? integer >= 1.0 <= 52428800.0 or null`, `sites [string]`, `upload_limit_bytes? integer >= 1.0 <= 52428800.0 = 2097152` |

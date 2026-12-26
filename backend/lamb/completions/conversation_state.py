@@ -85,6 +85,27 @@ def resolve(connection, prefix, context, assistant, config, request):
         raise
 
 
+def document_text(context, assistant_id, digest=None):
+    """Which text of its fixed document this conversation has. ``digest`` counts only if it has none yet (#763)."""
+    from lamb.database_manager import LambDatabaseManager
+    manager = LambDatabaseManager()
+    table = f"{manager.table_prefix}{'conversation_prompts' if context.source == 'core' else 'prompt_filter_states'}"
+    where = "WHERE chat_id=? AND assistant_id=? AND owner=?"
+    key = (context.id, assistant_id, context.owner)
+    connection = manager.get_connection()
+    if connection is None:
+        raise HTTPException(503, "Conversation state storage is unavailable.")
+    try:
+        if digest:
+            connection.execute(f"UPDATE {table} SET definition=json_set(definition, '$.document_text', ?) {where} "
+                               "AND json_extract(definition, '$.document_text') IS NULL", (digest, *key))
+            connection.commit()
+        row = connection.execute(f"SELECT json_extract(definition, '$.document_text') FROM {table} {where}", key).fetchone()
+        return row and row[0]
+    finally:
+        connection.close()
+
+
 def has_prior_answer(messages):
     return any(m.get("role") == "assistant" and m.get("content") for m in messages)
 

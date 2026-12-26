@@ -298,9 +298,15 @@ export async function getItemStatus(libraryId, itemId) {
  * @typedef {{ status: string, text: string, corrected: boolean, problem: string | null }} Summary
  */
 
-/** Ask the organization's fast model for a new summary. @param {string} libraryId @param {string} itemId @returns {Promise<LibraryItem>} */
-export async function requestSummary(libraryId, itemId) {
-    const response = await axios.post(getApiUrl(`/libraries/${libraryId}/items/${itemId}/summary`), {}, { headers: authHeaders() });
+/**
+ * Ask the organization's fast model for a new summary. LAMB refuses if that is no longer the model that the teacher saw.
+ * @param {string} libraryId
+ * @param {string} itemId
+ * @param {{ provider: string, model: string }} recipient
+ * @returns {Promise<LibraryItem>}
+ */
+export async function requestSummary(libraryId, itemId, { provider, model }) {
+    const response = await axios.post(getApiUrl(`/libraries/${libraryId}/items/${itemId}/summary`), { provider, model }, { headers: authHeaders() });
     return response.data;
 }
 
@@ -321,14 +327,15 @@ export async function getFigures(libraryId, itemId) {
 }
 
 /**
- * Send one figure to that model and read the description it suggests. LAMB does not save it.
+ * Send one figure to that model and read the description it suggests. LAMB does not save it, and refuses if the model is another one now.
  * @param {string} libraryId
  * @param {string} itemId
  * @param {string} name
+ * @param {{ provider: string, model: string }} recipient
  * @returns {Promise<string>}
  */
-export async function suggestDescription(libraryId, itemId, name) {
-    const response = await axios.post(getApiUrl(`/libraries/${libraryId}/items/${itemId}/figures/${encodeURIComponent(name)}/description`), {}, { headers: authHeaders() });
+export async function suggestDescription(libraryId, itemId, name, { provider, model }) {
+    const response = await axios.post(getApiUrl(`/libraries/${libraryId}/items/${itemId}/figures/${encodeURIComponent(name)}/description`), { provider, model }, { headers: authHeaders() });
     return response.data.description;
 }
 

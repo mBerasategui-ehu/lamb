@@ -2218,6 +2218,7 @@
     "summarizeAgain": "Volver a escribirlo",
     "sentTo": "El texto del documento se envía a {model} ({provider}).",
     "summaryFailed": "No se ha podido pedir el resumen. Vuelve a intentarlo.",
+    "recipientChanged": "La organización usa ahora otro modelo, así que no se ha enviado nada. Mira qué modelo aparece aquí y vuelve a pedirlo si estás de acuerdo.",
     "reason": {
       "not_configured": "Tu organización no tiene un modelo rápido. Quien la administra puede elegir uno en los ajustes de API.",
       "key_refused": "El proveedor ha rechazado la clave de la organización. Avisa a quien la administra.",
@@ -2226,6 +2227,8 @@
       "refused": "El proveedor ha rechazado el texto de este documento.",
       "no_text": "El documento no tiene texto.",
       "too_long": "El documento es demasiado largo.",
+      "recipient_changed": "La organización usa ahora otro modelo, así que no se ha enviado nada. Mira qué modelo aparece aquí y vuelve a pedirlo si estás de acuerdo.",
+      "outdated": "Un modelo escribió el resumen anterior antes de que cambiaran las descripciones de las figuras, así que ya no se usa. Escribe uno o pide otro.",
       "other": "Vuelve a intentarlo."
     },
     "suggest": "Sugerir una descripción",
@@ -2249,6 +2252,7 @@
     "failed": "No se ha podido leer o guardar este ajuste. Vuelve a intentarlo.",
     "problem": {
       "not_configured": "La organización ya no puede usar el proveedor elegido para las figuras. Quien la administra puede elegir otro.",
+      "recipient_changed": "La organización usa ahora otro modelo, así que no se ha enviado nada. Mira qué modelo aparece aquí y vuelve a pedirlo si estás de acuerdo.",
       "key_refused": "El proveedor ha rechazado la clave de la organización. Avisa a quien la administra.",
       "model_missing": "El proveedor no tiene este modelo.",
       "no_pictures": "Este modelo no ha leído una imagen. Elige uno que pueda ver imágenes.",

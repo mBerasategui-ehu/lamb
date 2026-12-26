@@ -896,8 +896,10 @@ class AgentLoop(SkillRouting):
         if classification == "approve":
             # Execute the queued command
             self.pending_action = None
+            self.shell.approved = action.get('names')
             try:
                 if action.get('plan') and self.auto_work:
+                    action['plan']['names'] = action.get('names')
                     self.auto_work.approve(action['plan'])
                     result = ShellResult(True, data={'plan_id': action['plan']['id'], 'next': 'Run lamb plan execute now, then analyze, evaluate, save report and finish without further permission.'})
                 elif self.auto_work:

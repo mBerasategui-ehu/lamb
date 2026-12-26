@@ -128,6 +128,35 @@ it('suggests descriptions of the figures shown, and saves them only when the tea
 	expect(Object.keys(sent)).toEqual(['p0.png', 'p4.png', 'p5.png', 'p6.png', 'p7.png', 'p8.png', 'p9.png']);
 });
 
+it('shows the new model instead of sending to one that the teacher did not see', async () => {
+	const fast = { provider: 'ollama', model: 'local', ready: true };
+	const item = { ...props.item, summary: { status: 'failed', text: '', corrected: false, problem: 'outdated' }, summary_service: fast };
+	const changed = { response: { data: { detail: 'recipient_changed' } } };
+	vi.mocked(getFigures).mockResolvedValueOnce(listed([figure('a.png', 'A pump')], { ...vision, provider: 'ollama' }));
+	render(DocumentCorrections, { ...props, item });
+	await fireEvent.input(await screen.findByLabelText(/a\.png/), { target: { value: 'A new pump' } });
+	expect(screen.getByText(text.reason.outdated)).toBeInTheDocument();
+	expect(document.body.textContent).not.toContain(text.summaryProblem);
+
+	vi.mocked(suggestDescription).mockRejectedValueOnce(changed);
+	vi.mocked(getFigures).mockResolvedValue(listed([figure('a.png', 'A pump')], vision));
+	await fireEvent.click(screen.getByRole('button', { name: text.suggest }));
+	expect(await screen.findByText(/are sent to eyes \(openai\)/)).toBeInTheDocument();
+	expect(screen.getByRole('alert')).toHaveTextContent(en.figureDescriptions.problem.recipient_changed);
+	expect(field('a.png')).toHaveValue('A new pump');
+	vi.mocked(suggestDescription).mockResolvedValue('Suggested');
+	await fireEvent.click(screen.getByRole('button', { name: text.suggest }));
+	await waitFor(() => expect(field('a.png')).toHaveValue('Suggested'));
+	expect(vi.mocked(suggestDescription).mock.calls.map((call) => call[3]?.provider)).toEqual(['ollama', 'openai']);
+
+	vi.mocked(requestSummary).mockRejectedValueOnce(changed);
+	vi.mocked(getItem).mockResolvedValue({ ...item, summary_service: { ...fast, provider: 'openai', model: 'fast' } });
+	await fireEvent.click(screen.getByRole('button', { name: text.summarize }));
+	expect(await screen.findByText('The text of the document is sent to fast (openai).')).toBeInTheDocument();
+	expect(screen.getByRole('alert')).toHaveTextContent(text.recipientChanged);
+	expect(requestSummary).toHaveBeenCalledWith('lib', 'one', fast);
+});
+
 it('asks again for one figure, even if a teacher described it', async () => {
 	vi.mocked(getFigures).mockResolvedValue(listed([figure('a.png', 'Mine', '')], vision));
 	vi.mocked(suggestDescription).mockResolvedValue('A pump');

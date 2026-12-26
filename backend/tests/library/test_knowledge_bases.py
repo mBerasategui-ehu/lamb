@@ -489,3 +489,25 @@ async def test_a_document_left_without_words_stops_answering(client, library, pr
     operations.add(kb, [item], library["id"])
     await worker._prepare(worker._claim())
     assert operations.get(kb)["documents"][0]["status"] == "ready"
+
+
+@pytest.mark.parametrize("prepared", [False, True])
+@pytest.mark.asyncio
+async def test_a_failure_does_not_use_up_the_attempts_of_a_newer_correction(client, library, provider, prepared):
+    lib = library["id"]
+    item, kb = await document(client, library, "rivers.md", RIVERS), new_base(provider)
+    assert await wait_for_ready(client, lib, item) == "ready"
+    operations.add(kb, [item], lib)
+    if prepared:
+        await worker._prepare(worker._claim())
+        library_operations.correct_item(lib, item, title="First correction")
+    first = worker._claim()
+    library_operations.correct_item(lib, item, title="Second correction")
+    provider["status"] = [401]
+    await worker._prepare(first)
+    (row,) = operations.get(kb)["documents"]
+    assert (row["status"], row["update"], row["problem"]) == (("ready", "running", None) if prepared else ("pending", None, None))
+    await worker._prepare(worker._claim())
+    (row,) = operations.get(kb)["documents"]
+    assert (row["status"], row["update"]) == ("ready", None)
+    assert provider["requests"][-1]["input"][0].startswith("Second correction")
