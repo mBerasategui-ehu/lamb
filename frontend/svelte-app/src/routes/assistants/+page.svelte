@@ -1321,6 +1321,9 @@
                                                     {currentLocale ? $_('assistants.form.vision.disabled', { default: 'Disabled' }) : 'Disabled'}
                                                 </span>
                                             {/if}
+                                            {#if apiCallback.capabilities?.vision && apiCallback.capabilities?.retrieved_images}
+                                                <p class="mt-1 text-gray-700">{$_('assistants.form.retrievedImages.label')}</p>
+                                            {/if}
                                         </div>
                                     </div>
 

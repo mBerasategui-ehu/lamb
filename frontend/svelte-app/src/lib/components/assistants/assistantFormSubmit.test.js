@@ -141,4 +141,15 @@ describe('buildAssistantPayload', () => {
 		const metadata = JSON.parse(payload.metadata);
 		expect(metadata.capabilities.vision).toBe(true);
 	});
+
+	test.each([
+		[{}, true],
+		[{ visionEnabled: false }, false],
+		[{ selectedRagProcessor: 'no_rag' }, false],
+		[{ retrievedImages: undefined }, false]
+	])('sends the figures only with vision and Knowledge Bases: %j', (change, expected) => {
+		const form = { name: 'test', selectedRagProcessor: 'context_aware_rag', selectedKnowledgeBases: ['kb1'],
+			visionEnabled: true, retrievedImages: true, ...change };
+		expect(JSON.parse(buildAssistantPayload(form).metadata).capabilities.retrieved_images).toBe(expected);
+	});
 });

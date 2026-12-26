@@ -2,6 +2,7 @@
 from lamb import service_log
 from lamb.completions.fixed_document import without_pictures
 from lamb.completions.passage_sources import one_line
+from lamb.knowledge import figures
 from lamb.knowledge.search import Hit, search
 from lamb.logging_config import get_logger
 
@@ -22,7 +23,7 @@ def _text(hit: Hit) -> str:
 
 async def retrieve(kb_ids: list[str], question: str, top_k: int, organization_id: int | None,
                    leave_out: str | None = None) -> dict:
-    """The context, and its sources as the prompt lists them. ``leave_out`` is a document the model already has."""
+    """The context, its figures, and its sources as the prompt lists them. ``leave_out`` is a document the model already has."""
     try:
         found = await search(kb_ids, question, top_k, leave_out)
         hits, problems = found.hits, list(found.problems.values())
@@ -45,7 +46,7 @@ async def retrieve(kb_ids: list[str], question: str, top_k: int, organization_id
     sources = [{"title": _name(hit), "similarity": hit.similarity, "item_id": hit.item_id,
                 **({"url": hit.source_url} if hit.source_url else {}),
                 **({"page": hit.first_page} if hit.first_page else {})} for hit in hits]
-    answer = {"context": "\n\n".join(parts), "sources": sources}
+    answer = {"context": "\n\n".join(parts), "sources": sources, "figures": figures.of(hits, _name)}
     if problems and not hits:
         answer["error"] = "The Knowledge Bases could not be searched"
     return answer

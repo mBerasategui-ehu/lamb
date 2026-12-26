@@ -9,6 +9,7 @@ from lamb.database_manager import LambDatabaseManager
 from lamb.services.assistant_service import AssistantService
 from lamb.services.rag_collections import RagCollectionsError, engine_errors, resolve_for_user
 from lamb.completions import fixed_document
+from lamb.knowledge import figures
 from lamb.completions.org_config_resolver import OrganizationConfigResolver
 from lamb.services.assistant_config_rules import config_errors, old_material, rule_inputs
 from lamb.attachment_rules import InvalidAttachmentLimit, validate_limit
@@ -374,6 +375,7 @@ async def get_assistant_capabilities(auth: AuthContext = Depends(get_auth_contex
     from lamb.aac.brief import capability_map
     installation = await capability_map(auth, request.app.routes if request else ())
     return {**capabilities, **model_configuration(capabilities, defaults, configured), 'capability_map':installation,
+            'retrieved_images': figures.allowed(auth.organization),
             'prompt_filters': [{'type': kind, 'target': 'system_prompt', 'run_on': 'conversation_start',
                                 'compatible_prompt_processors': capabilities.get('prompt_processors', [])}
                                for kind in ("random", "page")]}

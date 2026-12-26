@@ -12,6 +12,7 @@ import { reconcileModelDefaults } from '$lib/utils/assistantModelConfig.js';
  * @property {Record<string, {connector: string, llm: string, uses_default?: boolean} | null>} [model_roles]
  * @property {Record<string, string[] | null>} [enabled_text_models]
  * @property {string[]} [rag_processors]
+ * @property {boolean} [retrieved_images] Whether the organization lets an assistant receive figures
  * @property {import('$lib/components/assistants/logic/promptStarters').Starters} [rag_prompt_starters]
  */
 
