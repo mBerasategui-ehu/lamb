@@ -10,6 +10,7 @@ from lamb.completions.image_input import ImageInputRejected
 from lamb.completions.provider_error import IncompleteStream, MissingModelKey
 from lamb.completions.org_config_resolver import OrganizationConfigResolver
 from lamb.completions.provider_config import effective_openai_config
+from lamb.knowledge import figures
 from utils.langsmith_config import traceable_llm_call, add_trace_metadata, is_tracing_enabled
 
 logger = get_logger(__name__, component="API")
@@ -96,6 +97,11 @@ def format_simple_response(messages: list) -> str:
 def format_conversation_response(messages: list) -> str:
     """Format all messages as a conversation"""
     return "\n".join([f"{msg['role']}: {msg['content']}" for msg in messages])
+
+
+def _refused(error):
+    """A provider that cannot use a request. It often does not say which part, so the figures may be the cause."""
+    return getattr(error, "status_code", None) in (400, 404, 413, 415, 422) and getattr(error, "code", None) != "model_not_found"
 
 
 def _rejected_image(error):
@@ -300,7 +306,8 @@ async def llm_connect(messages: list, stream: bool = False, body: Dict[str, Any]
     """Return a completion dict, or a pair of SSE iterator and live usage dict.
 
     Both record the configured model that served the request outside the wire payload.
-    Image and text requests share accounting. Never retry pictures as text.
+    Image and text requests share accounting. Never retry the user's pictures as text. The figures
+    that LAMB adds from the documents are optional: a model that refuses them answers without them.
     """
 
     # --- Helper function for VISION stream generation ---
@@ -386,11 +393,15 @@ async def llm_connect(messages: list, stream: bool = False, body: Dict[str, Any]
 
     # Check for multimodal content and prepare messages accordingly
     multimodal_logger.debug(f"About to check for images in {len(messages)} messages")
-    has_images = has_images_in_messages(messages)
-    if has_images:
+    # The user's own pictures. The figures of the documents do not count here.
+    plain = figures.without(messages)
+    with_figures = plain != messages
+    has_images = has_images_in_messages(plain)
+    if has_images or with_figures:
         # Keep a vision request intact. A failed image call must not silently answer
         # a different question with only the text or substitute a diagnostic as an answer.
         messages = transform_multimodal_to_vision_format(messages)
+        plain = transform_multimodal_to_vision_format(plain)
 
     served_model = resolved_model
     params = body.copy() if body else {}
@@ -440,6 +451,9 @@ async def llm_connect(messages: list, stream: bool = False, body: Dict[str, Any]
             # The SDK error text can include request data. Use the exception type
             # for diagnostics and return only a short failure if retry is exhausted.
             logger.warning("OpenAI request failed for %s (%s)", current_model, type(e).__name__)
+            if with_figures and params_to_use["messages"] is messages and _refused(e):
+                logger.warning("The model refused the figures of the documents. Asking without them")
+                return await _make_api_call_with_fallback({**params_to_use, "messages": plain}, attempt_fallback)
             if has_images and _rejected_image(e):
                 raise ImageInputRejected() from None
             if attempt_fallback and org_default_for_fallback and current_model != org_default_for_fallback:

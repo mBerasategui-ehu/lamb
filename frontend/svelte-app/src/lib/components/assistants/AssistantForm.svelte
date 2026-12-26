@@ -411,6 +411,7 @@
 							form.selectedPromptProcessor = callbackData.prompt_processor || (form.promptProcessors.length > 0 ? form.promptProcessors[0] : '');
 							Object.assign(form, savedChoice(callbackData, storeState, true));
 							form.visionEnabled = callbackData.capabilities?.vision === true;
+							form.retrievedImages = callbackData.capabilities?.retrieved_images === true;
 							form.fixedDocument = typeof callbackData.fixed_document === 'string' ? callbackData.fixed_document : '';
 							form.selectedRagProcessor = callbackData.rag_processor || (form.ragProcessors.length > 0 ? form.ragProcessors[0] : '');
 
@@ -586,6 +587,7 @@
 					bind:attachmentLimit={form.attachmentLimit}
 					bind:selectedRagProcessor={form.selectedRagProcessor}
 					bind:visionEnabled={form.visionEnabled}
+					bind:retrievedImages={form.retrievedImages}
 					bind:RAG_Top_k={form.RAG_Top_k}
 					ownedKnowledgeBases={form.ownedKnowledgeBases}
 					sharedKnowledgeBases={form.sharedKnowledgeBases}

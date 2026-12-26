@@ -257,6 +257,11 @@
         "disabled": "Desactivada",
         "imageUnavailable": "La generació d’imatges no està disponible"
       },
+      "retrievedImages": {
+        "label": "Inclou les imatges dels fragments recuperats",
+        "help": "El model rep les figures dels fragments que troba, juntament amb les seves descripcions. Cada figura augmenta el cost d’una resposta.",
+        "notAllowed": "La teva organització ja no ho permet. L’assistent fa servir les descripcions de les figures."
+      },
       "ragProcessor": {
         "label": "Processador RAG"
       },
@@ -2244,6 +2249,12 @@
     "service": "Model ràpid actual: {model} ({provider}). Si canvies el model ràpid a la configuració de l’API, canvia qui rep el text.",
     "none": "L’organització no té cap model ràpid que es pugui fer servir. Tria’n un a la configuració de l’API. Fins aleshores no s’escriuen resums.",
     "failed": "No s’ha pogut llegir o desar aquesta opció. Torna-ho a provar."
+  },
+  "retrievedImages": {
+    "title": "Figures per als assistents",
+    "help": "Un assistent llegeix les descripcions de les figures dels fragments que troba. Si ho permets, el professorat també pot fer que un assistent rebi les imatges. Van al mateix proveïdor que el text dels fragments, i cadascuna augmenta el cost d’una resposta.",
+    "allow": "Permet que el professorat enviï a un assistent les figures dels fragments recuperats",
+    "failed": "No s’ha pogut llegir o desar aquesta configuració. Torna-ho a provar."
   },
   "figureDescriptions": {
     "title": "Descripcions de les figures",

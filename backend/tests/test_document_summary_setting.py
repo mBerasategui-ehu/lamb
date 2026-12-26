@@ -27,9 +27,25 @@ def test_the_setting(place):  # noqa: F811
 def test_a_new_organization_does_not_inherit_it(place):  # noqa: F811
     db = place["db"]
     system = db.get_organization_by_slug("lamb")
-    config = {**system["config"], "setups": {"default": {"library": {"document_summaries": True}}}}
+    config = {**system["config"], "setups": {"default": {"library": {"document_summaries": True, "retrieved_images": True}}}}
     db.update_organization_config(system["id"], config)
     try:
         assert db.get_system_org_config_as_baseline()["setups"]["default"]["library"] == {}
     finally:
         db.update_organization_config(system["id"], system["config"])
+
+
+def test_the_figures_of_the_passages(place):  # noqa: F811
+    client, home = place["client"], place["orgs"]["home"]
+    route = ROUTE.replace("document-summaries", "retrieved-images")
+    boss, member = place["people"]["orgadmin"][1], place["people"]["member"][1]
+
+    def seen():
+        return client.get("/creator/assistant/capabilities", headers=member).json()["retrieved_images"]
+
+    assert client.get(route, headers=boss).json() == {"enabled": False} and seen() is False
+    assert client.put(route, headers=member, json={"enabled": True}).status_code == 403
+    assert client.put(route, headers=boss, json={"enabled": True}).json() == {"enabled": True}
+    assert client.get(route, headers=boss).json() == {"enabled": True} and seen() is True
+    assert place["db"].get_organization_by_id(home)["config"]["setups"]["default"]["library"]["retrieved_images"] is True
+    assert client.put(route, headers=boss, json={"enabled": False}).json() == {"enabled": False} and seen() is False

@@ -4,6 +4,7 @@ from fastapi.responses import StreamingResponse, Response
 from lamb.completions import fixed_document
 from lamb.completions.fixed_document import RequiredSourceError
 from lamb.completions.image_input import ImageInputRejected
+from lamb.knowledge import figures
 from fastapi.security import HTTPBearer
 bearer_security = HTTPBearer()
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -472,6 +473,7 @@ async def run_lamb_assistant(
         # Debug bypass: override connector to show what the LLM would see.
         # Only honored when called via the creator interface (user-authenticated).
         # The raw /v1/chat/completions endpoint never passes this flag.
+        answering = plugin_config["connector"]
         if request.get("debug_bypass"):
             logger.info(f"Debug bypass enabled for assistant {assistant}")
             plugin_config["connector"] = "bypass"
@@ -515,6 +517,9 @@ async def run_lamb_assistant(
         messages = process_completion_request(request, assistant_details, plugin_config, rag_context, pps, document)
         if document:
             await fixed_document.check_window(plugin_config, assistant_details, messages)
+        found = rag_context.get("figures") if isinstance(rag_context, dict) else None
+        if found and await asyncio.to_thread(figures.wanted, db_manager, org_id, plugin_config, answering):
+            messages = await asyncio.to_thread(figures.attach, messages, found, preview=connector != answering)
         stream = request.get("stream", False)
         llm = plugin_config.get("llm") # Get LLM from config
 

@@ -34,6 +34,7 @@ class Hit:
     source_url: str | None
     filename: str | None
     summary: str | None = None
+    organization_id: str = ""
 
     def metadata(self) -> dict:
         """Where the passage is, for a teacher or a citation."""
@@ -99,7 +100,7 @@ def _hit(kb_id: str, score: float, passage: KnowledgePassage, item: ContentItem,
                similarity=round(score, 4), headings=json.loads(passage.headings or "[]"),
                first_page=passage.first_page, last_page=passage.last_page, position=passage.position,
                permalink=f"{item.permalink_base}/content/{page}", source_url=item.source_url,
-               filename=item.original_filename, summary=summary)
+               filename=item.original_filename, summary=summary, organization_id=item.organization_id)
 
 
 async def search(kb_ids: list[str], question: str, top_k: int, leave_out: str | None = None) -> Found:

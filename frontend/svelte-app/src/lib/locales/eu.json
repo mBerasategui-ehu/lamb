@@ -432,6 +432,11 @@
         "disabled": "Desgaituta",
         "imageUnavailable": "Ezin da irudirik sortu"
       },
+      "retrievedImages": {
+        "label": "Sartu berreskuratutako zatien irudiak",
+        "help": "Ereduak aurkitzen dituen zatien irudiak jasotzen ditu, haien deskribapenekin batera. Irudi bakoitzak erantzunaren kostua handitzen du.",
+        "notAllowed": "Zure erakundeak ez du hau baimentzen jada. Laguntzaileak irudien deskribapenak erabiltzen ditu."
+      },
       "ragProcessor": {
         "label": "RAG Prozesatzailea"
       },
@@ -2243,6 +2248,12 @@
     "allow": "Inportatutako dokumentuen testua bidali laburpena idazteko",
     "service": "Oraingo eredu azkarra: {model} ({provider}). API ezarpenetan eredu azkarra aldatzen baduzu, testua jasotzen duena ere aldatzen da.",
     "none": "Erakundeak ez du erabil daitekeen eredu azkarrik. Aukeratu bat API ezarpenetan. Ordura arte ez da laburpenik idatziko.",
+    "failed": "Ezin izan da ezarpen hau irakurri edo gorde. Saiatu berriro."
+  },
+  "retrievedImages": {
+    "title": "Laguntzaileentzako irudiak",
+    "help": "Laguntzaile batek aurkitzen dituen zatietako irudien deskribapenak irakurtzen ditu. Baimentzen baduzu, irakasleek laguntzaileari irudiak ere bidal diezazkiokete. Zatien testuaren hornitzaile berera doaz, eta bakoitzak erantzunaren kostua handitzen du.",
+    "allow": "Utzi irakasleei berreskuratutako zatien irudiak laguntzaile bati bidaltzen",
     "failed": "Ezin izan da ezarpen hau irakurri edo gorde. Saiatu berriro."
   },
   "figureDescriptions": {
