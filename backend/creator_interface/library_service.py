@@ -123,15 +123,15 @@ class LibraryService:
     async def list_figures(self, library_id: str, item_id: str) -> Dict:
         return await self._call("list_figures", library_id, item_id)
 
-    async def describe_figure(self, library_id: str, item_id: str, name: str) -> Dict:
-        return await operations.describe_figure(library_id, item_id, name)
+    async def describe_figure(self, library_id: str, item_id: str, name: str, recipient: Dict | None = None) -> Dict:
+        return await operations.describe_figure(library_id, item_id, name, recipient)
 
     async def correct_item(self, library_id: str, item_id: str, title: str | None,
                            figures: Dict[str, str | None] | None, summary: str | None = None) -> Dict:
         return await self._call("correct_item", library_id, item_id, title, figures, summary)
 
-    async def summarize(self, library_id: str, item_id: str) -> Dict:
-        return await self._call("summarize", library_id, item_id)
+    async def summarize(self, library_id: str, item_id: str, recipient: Dict | None = None) -> Dict:
+        return await self._call("summarize", library_id, item_id, recipient)
 
     async def summary_service(self, organization_id: int) -> Dict | None:
         """The model that may write summaries, or ``None`` if the administrator has not allowed it."""

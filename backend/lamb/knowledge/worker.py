@@ -131,7 +131,11 @@ def _fail(job: dict, problem: str, *, retry: bool = False) -> None:
         if job["status"] == "ready":
             values.update(changed_at=None, vectors=None, passage_count=0)
     with get_session_direct() as db:
-        if not db.execute(update(KnowledgeSource).where(_still_mine(job)).values(**values)).rowcount:
+        # A correction made meanwhile starts its own attempts. This failure is about the earlier text.
+        corrected = db.execute(update(KnowledgeSource).where(
+            _still_mine(job), KnowledgeSource.changed_at.is_distinct_from(job["changed"])).values(
+            status="ready" if job["status"] == "ready" else "pending", updated_at=datetime.now(UTC))).rowcount
+        if not corrected and not db.execute(update(KnowledgeSource).where(_still_mine(job)).values(**values)).rowcount:
             return
         operations.settle(db, job["kb"])
         db.commit()

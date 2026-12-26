@@ -38,6 +38,12 @@ class LibraryUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
 
+class Recipient(BaseModel):
+    """The model that the person saw before accepting to send something."""
+    provider: str
+    model: str
+
+
 class ItemCorrection(BaseModel):
     title: Optional[str] = None
     # By the name of the figure. Empty leaves it out, null brings back the description of the import.
@@ -604,10 +610,14 @@ async def list_figures(library_id: str, item_id: str, auth: AuthContext = Depend
 
 
 @router.post("/{library_id}/items/{item_id}/figures/{name}/description")
-async def describe_figure(library_id: str, item_id: str, name: str, auth: AuthContext = Depends(get_auth_context)):
-    """Send one figure to the organization's model for figures and return the description it suggests. Nothing is saved."""
+async def describe_figure(library_id: str, item_id: str, name: str, recipient: Optional[Recipient] = None,
+                          auth: AuthContext = Depends(get_auth_context)):
+    """Send one figure to the organization's model for figures and return the description it suggests. Nothing is saved.
+
+    With `recipient`, it is sent only if that is still the model of the organization. Otherwise the answer is 409.
+    """
     auth.require_library_access(library_id, level="owner")
-    result = await _client.describe_figure(library_id, item_id, name)
+    result = await _client.describe_figure(library_id, item_id, name, recipient and recipient.model_dump())
     _audit(auth, "library.describe_figure", "library_item", item_id, {"figure": name})
     return result
 
@@ -624,10 +634,14 @@ async def correct_item(library_id: str, item_id: str, body: ItemCorrection,
 
 
 @router.post("/{library_id}/items/{item_id}/summary", status_code=202)
-async def summarize(library_id: str, item_id: str, auth: AuthContext = Depends(get_auth_context)):
-    """Ask the organization's fast model for a summary of the document. It replaces the earlier one."""
+async def summarize(library_id: str, item_id: str, recipient: Optional[Recipient] = None,
+                    auth: AuthContext = Depends(get_auth_context)):
+    """Ask the organization's fast model for a summary of the document. It replaces the earlier one.
+
+    With `recipient`, the text is sent only if that is still the fast model. Otherwise the answer is 409.
+    """
     auth.require_library_access(library_id, level="owner")
-    result = await _client.summarize(library_id, item_id)
+    result = await _client.summarize(library_id, item_id, recipient and recipient.model_dump())
     _audit(auth, "library.summarize_item", "library_item", item_id)
     return result
 

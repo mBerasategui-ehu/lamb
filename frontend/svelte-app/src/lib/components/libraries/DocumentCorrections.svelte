@@ -80,18 +80,29 @@
         return () => { alive = false; clearTimeout(timer); };
     });
 
+    /** @param {any} problem */
+    const changedModel = (problem) => problem?.response?.data?.detail === 'recipient_changed';
+
     async function summarize() {
+        const seen = current.summary_service;
+        if (!seen) return;
         busy = true;
         failed = '';
         done = false;
         try {
-            const found = await requestSummary(libraryId, itemId);
+            const found = await requestSummary(libraryId, itemId, seen);
             if (!alive) return;
             current = { ...current, summary: found.summary };
             words = found.summary?.text ?? '';
             follow();
-        } catch {
+        } catch (problem) {
             if (alive) failed = 'summaryFailed';
+            if (changedModel(problem)) {
+                const found = await getItem(libraryId, itemId).catch(() => null);
+                if (!alive) return;
+                failed = 'recipientChanged';
+                current = { ...current, summary_service: found?.summary_service ?? null };
+            }
         } finally {
             busy = false;
         }
@@ -100,26 +111,34 @@
     // Those on the page that no teacher has described, so that each suggestion is seen before it is saved.
     /** @param {import('$lib/services/libraryService').Figure[] | null} known */
     const asImported = (known) => (known ?? []).slice(0, shown)
-        .filter((figure) => !figure.corrected && !steps[figure.name] && texts[figure.name].trim() === figure.original);
+        .filter((figure) => !figure.corrected && ['', 'recipient_changed'].includes(steps[figure.name] ?? '') && texts[figure.name].trim() === figure.original);
     const undescribed = $derived(asImported(figures));
     const asking = $derived(Object.values(steps).includes('asking'));
 
     /** @param {import('$lib/services/libraryService').Figure[]} wanted */
     async function suggest(wanted) {
+        const seen = service;
+        if (!seen) return;
+        let other = false;
         const waiting = wanted.map((figure) => figure.name);
         done = false;
         for (const name of waiting) steps[name] = 'asking';
         await Promise.all(Array.from({ length: AT_ONCE }, async () => {
             for (let name = waiting.shift(); name && alive; name = waiting.shift()) {
                 try {
-                    texts[name] = await suggestDescription(libraryId, itemId, name);
+                    texts[name] = await suggestDescription(libraryId, itemId, name, seen);
                     steps[name] = 'suggested';
                 } catch (/** @type {any} */ problem) {
                     const reason = problem?.response?.data?.detail;
                     steps[name] = typeof reason === 'string' && reason ? reason : 'other';
+                    other ||= changedModel(problem);
                 }
             }
         }));
+        if (!other) return;
+        // Show the new model. What the teacher wrote stays.
+        const found = await getFigures(libraryId, itemId).catch(() => null);
+        if (alive) service = found?.service ?? null;
     }
 
     /** @param {SubmitEvent} event */
@@ -169,7 +188,7 @@
         <p role="status" class="mt-1 text-gray-600">{$_('documentCorrections.summaryWaiting')}</p>
     {:else}
         {#if current.summary?.status === 'failed'}
-            <p class="mt-1 text-red-700">{$_('documentCorrections.summaryProblem')}
+            <p class="mt-1 text-red-700">{current.summary.problem === 'outdated' ? '' : $_('documentCorrections.summaryProblem')}
                 {$_(`documentCorrections.reason.${current.summary.problem}`, { default: $_('documentCorrections.reason.other') })}</p>
         {/if}
         {#if current.summary_service}

@@ -5,9 +5,11 @@ administrator allowed it. There is no other model to fall back on. A document wi
 works as before. A teacher can also write the summary, which needs no model.
 """
 import asyncio
+import json
 import logging
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import select, text, update
@@ -57,14 +59,15 @@ def service(organization_id: str) -> dict | None:
 
 def fast_model(organization: dict) -> dict:
     chosen = embeddings.setup_of(organization).get("small_fast_model") or {}
-    provider, model = chosen.get("provider") or "", chosen.get("model") or ""
-    ready = provider in ("openai", "ollama") and bool(model) and embeddings.provider_of(organization, provider) is not None
-    return {"provider": provider, "model": model, "ready": ready}
+    provider, name = chosen.get("provider") or "", chosen.get("model") or ""
+    ready = provider in ("openai", "ollama") and bool(name) and embeddings.provider_of(organization, provider) is not None
+    return {"provider": provider, "model": name, "ready": ready}
 
 
-def request(db, item_id: str) -> None:
+def request(db, item_id: str, recipient: dict | None = None) -> None:
     """Ask for a summary, again if there was one. The caller has checked the setting, and commits."""
     row = db.get(DocumentSummary, item_id) or DocumentSummary(item_id=item_id)
+    row.request_id, row.recipient = str(uuid4()), recipient and json.dumps(recipient)
     row.status, row.problem, row.attempts, row.next_attempt = "pending", None, 0, datetime.now(UTC)
     db.add(row)
 
@@ -81,13 +84,30 @@ def write(db, item_id: str, words: str) -> None:
     db.add(row)
 
 
+def outdate(db, item_id: str) -> None:
+    """The document changed. What a model wrote about the earlier text stops being used. The caller commits."""
+    row = db.get(DocumentSummary, item_id)
+    if row is None:
+        return
+    if row.status == "processing":
+        # Somebody still waits for this one. The model has the earlier text, so it is asked again.
+        request(db, item_id, json.loads(row.recipient or "null"))
+    elif row.status != "pending" and row.text and not row.corrected:
+        row.status, row.problem = "failed", "outdated"
+    if not row.corrected:
+        row.text = None
+
+
 def view(row: DocumentSummary | None) -> dict | None:
     return row and {"status": "pending" if row.status == "processing" else row.status, "text": row.text or "",
                     "corrected": row.corrected, "problem": row.problem}
 
 
-def again(library_id: str, item_id: str) -> None:
-    """A teacher asks for it: the first one failed, or the document is older than the setting."""
+def again(library_id: str, item_id: str, recipient: dict | None = None) -> None:
+    """A teacher asks for it: the first one failed, or the document is older than the setting.
+
+    ``recipient`` is the model that the teacher saw before asking. No other one gets the text.
+    """
     with get_session_direct() as db:
         db.execute(text("BEGIN IMMEDIATE"))
         item = db.get(ContentItem, item_id)
@@ -95,9 +115,16 @@ def again(library_id: str, item_id: str) -> None:
             raise HTTPException(status_code=404, detail="Item not found.")
         if item.status != "ready":
             raise HTTPException(status_code=409, detail="The document is not ready.")
-        if service(item.organization_id) is None:
+        chosen = service(item.organization_id)
+        if chosen is None:
             raise HTTPException(status_code=403, detail="Your organization does not allow summaries written by a model.")
-        request(db, item_id)
+        if recipient and not model.same(chosen, recipient):
+            raise HTTPException(status_code=409, detail="recipient_changed")
+        row = db.get(DocumentSummary, item_id)
+        if row and row.status in ("pending", "processing") and (
+                not row.recipient or not recipient or json.loads(row.recipient) == recipient):
+            return  # The one that is coming serves both.
+        request(db, item_id, recipient)
         db.commit()
 
 
@@ -131,15 +158,17 @@ def _claim() -> dict | None:
         row.status = "processing"
         row.attempts += 1
         db.commit()
-        return {"item": item.id, "attempts": row.attempts, "organization": item.organization_id, "title": item.title,
+        return {"request": row.request_id, "recipient": json.loads(row.recipient or "null"),
+                "item": item.id, "attempts": row.attempts, "organization": item.organization_id, "title": item.title,
                 "where": (item.organization_id, item.library_id, item.id)}
 
 
 def _finish(job: dict, **values) -> None:
-    """Only if it is still wanted: the teacher may have written one, or deleted the document."""
+    """Only if it is still wanted: the teacher may have written one, asked again or deleted the document."""
     with get_session_direct() as db:
         db.execute(update(DocumentSummary).where(
-            DocumentSummary.item_id == job["item"], DocumentSummary.status == "processing").values(**values))
+            DocumentSummary.item_id == job["item"], DocumentSummary.status == "processing",
+            DocumentSummary.request_id.is_not_distinct_from(job["request"])).values(**values))
         db.commit()
 
 
@@ -152,10 +181,12 @@ def _part_size(provider: str, config: dict, model: str) -> int:
     return min(PART_CHARS, configured_windows(config).get(model, DEFAULT_WINDOW) * 3 // 2)
 
 
-async def compose(organization_id: str, title: str, document: str) -> str:
+async def compose(organization_id: str, title: str, document: str, recipient: dict | None = None) -> str:
     """Send the text of a document to the fast model of its organization, and to no other."""
     organization = await asyncio.to_thread(embeddings.organization_of, organization_id)
     chosen = fast_model(organization)
+    if recipient and not model.same(chosen, recipient):
+        raise ProviderError("recipient_changed")
     if not chosen["ready"]:
         raise ProviderError("not_configured")
     provider, name = chosen["provider"], chosen["model"]
@@ -194,7 +225,8 @@ def _read(job: dict) -> str:
 async def _prepare(job: dict) -> None:
     from lamb import service_log
     try:
-        found = await compose(job["organization"], job["title"], await asyncio.to_thread(_read, job))
+        found = await compose(job["organization"], job["title"], await asyncio.to_thread(_read, job),
+                              job["recipient"])
         await asyncio.to_thread(_finish, job, status="ready", text=found, corrected=False, problem=None)
     except ProviderError as error:
         logger.warning("Document summary not written: %s", error.problem)
@@ -203,7 +235,7 @@ async def _prepare(job: dict) -> None:
             delay = RETRY_SECONDS[job["attempts"] - 1]
             values.update(status="pending", next_attempt=datetime.now(UTC) + timedelta(seconds=delay))
         await asyncio.to_thread(_finish, job, **values)
-        if job["organization"].isdigit() and error.problem not in ("no_text", "too_long"):
+        if job["organization"].isdigit() and error.problem not in ("no_text", "too_long", "recipient_changed"):
             await asyncio.to_thread(service_log.record, int(job["organization"]), "model", error=error,
                                     reason="configuration" if error.problem == "not_configured" else None)
     except Exception:

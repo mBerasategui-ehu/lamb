@@ -2223,6 +2223,7 @@
     "summarizeAgain": "Berriro idatzi",
     "sentTo": "Dokumentuaren testua {model} ereduari bidaltzen zaio ({provider}).",
     "summaryFailed": "Ezin izan da laburpena eskatu. Saiatu berriro.",
+    "recipientChanged": "Erakundeak beste eredu bat erabiltzen du orain; beraz, ez da ezer bidali. Begiratu hemen agertzen den eredua eta eskatu berriro ados bazaude.",
     "reason": {
       "not_configured": "Zure erakundeak ez du eredu azkarrik. Administratzaileak bat aukera dezake API ezarpenetan.",
       "key_refused": "Hornitzaileak erakundearen gakoa baztertu du. Esan administratzaileari.",
@@ -2231,6 +2232,8 @@
       "refused": "Hornitzaileak dokumentu honen testua baztertu du.",
       "no_text": "Dokumentuak ez du testurik.",
       "too_long": "Dokumentua luzeegia da.",
+      "recipient_changed": "Erakundeak beste eredu bat erabiltzen du orain; beraz, ez da ezer bidali. Begiratu hemen agertzen den eredua eta eskatu berriro ados bazaude.",
+      "outdated": "Eredu batek idatzi zuen aurreko laburpena irudien deskribapenak aldatu aurretik; beraz, ez da gehiago erabiltzen. Idatzi bat edo eskatu beste bat.",
       "other": "Saiatu berriro."
     },
     "suggest": "Deskribapen bat proposatu",
@@ -2260,6 +2263,7 @@
     "failed": "Ezin izan da ezarpen hau irakurri edo gorde. Saiatu berriro.",
     "problem": {
       "not_configured": "Erakundeak ezin du jada irudietarako aukeratutako hornitzailea erabili. Administratzaileak beste bat aukera dezake.",
+      "recipient_changed": "Erakundeak beste eredu bat erabiltzen du orain; beraz, ez da ezer bidali. Begiratu hemen agertzen den eredua eta eskatu berriro ados bazaude.",
       "key_refused": "Hornitzaileak erakundearen gakoa baztertu du. Esan administratzaileari.",
       "model_missing": "Hornitzaileak ez du eredu hau.",
       "no_pictures": "Eredu honek ez du irudi bat irakurri. Aukeratu irudiak ikus ditzakeen bat.",

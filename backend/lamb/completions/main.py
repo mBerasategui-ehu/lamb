@@ -514,7 +514,7 @@ async def run_lamb_assistant(
             PromptContext.from_payload(prompt_context.export())
         with service_log.monitor(db_manager, org_id, "connector", reason="configuration"):
             pps, connectors, rag_processors = load_and_validate_plugins(plugin_config)
-        document = await fixed_document.for_completion(plugin_config, assistant_details)
+        document = await fixed_document.for_completion(plugin_config, assistant_details, conversation)
         rag_context = await get_rag_context(request, rag_processors, plugin_config["rag_processor"], assistant_details)
         if show_figures and isinstance(rag_context, dict) and rag_context.get("linked_context"):
             rag_context = {**rag_context, "context": rag_context["linked_context"]}
