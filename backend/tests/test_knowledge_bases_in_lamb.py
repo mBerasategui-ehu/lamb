@@ -1,5 +1,6 @@
 """Who may do what with a Knowledge Base inside LAMB, and what its assistant receives."""
 import asyncio
+import json
 import re
 import zlib
 from uuid import uuid4
@@ -338,6 +339,19 @@ def test_correcting_a_document(school):
 
     def run(command):
         return asyncio.run(shell.execute("lamb " + command))
+
+    # The administrator changed the model after the teacher read the card.
+    config = school["db"].get_organization_by_id(school["orgs"]["home"])["config"]
+    changed = json.loads(json.dumps(config))
+    changed["setups"]["default"].setdefault("library", {})["figure_descriptions"] = {"provider": "openai", "model": "other"}
+    school["db"].update_organization(school["orgs"]["home"], config=changed)
+    shell.approved = {"figures go to": "eyes (openai)"}
+    refused = run(f"library describe-figure {lib} {item} img_001.png")
+    assert not refused.success and "another model" in refused.error
+    assert web("member", "POST", described, provider="openai", model="eyes").status_code == 409
+    assert asyncio.run(shell.resource_names("library.describe-figure", [lib, item, "img_001.png"]))["figures go to"] == "other (openai)"
+    school["db"].update_organization(school["orgs"]["home"], config=config)
+    shell.approved = None
 
     command = f'library update-item {lib} {item} --figure img_001.png --description ""'
     names = asyncio.run(shell.resource_names("library.update-item", [lib, item], {"figure": "img_001.png"}))

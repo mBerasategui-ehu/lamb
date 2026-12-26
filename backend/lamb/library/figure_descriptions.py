@@ -98,12 +98,18 @@ def _read(where: tuple[str, str, str], name: str) -> tuple[dict, str, tuple[str,
     return figure, _around(where, figure), (kind, path.read_bytes())
 
 
-async def suggest(organization_id: str, library_id: str, item_id: str, title: str, name: str) -> str:
-    """What the model says. Empty for a decoration, which an assistant does not need to know about."""
+async def suggest(organization_id: str, library_id: str, item_id: str, title: str, name: str,
+                  recipient: dict | None = None) -> str:
+    """What the model says. Empty for a decoration, which an assistant does not need to know about.
+
+    ``recipient`` is the model that the teacher saw before asking. No other one gets the figure.
+    """
     organization = await asyncio.to_thread(embeddings.organization_of, organization_id)
     chosen = service(organization)
     if chosen is None:
         raise HTTPException(status_code=403, detail="Your organization has no model that describes figures.")
+    if recipient and not model.same(chosen, recipient):
+        raise HTTPException(status_code=409, detail="recipient_changed")
     figure, around, picture = await asyncio.to_thread(_read, (organization_id, library_id, item_id), name)
     material = "\n".join(filter(None, (
         f"Document: {title}", figure["original"] and f"Caption: {figure['original']}",

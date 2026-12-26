@@ -182,3 +182,68 @@ async def test_the_assistant_reads_each_summary_once(monkeypatch):
     context = (await completion.retrieve(["kb"], "?", 3, None))["context"]
     assert context == (f"[About Title a]\n{WORDS}\n\n[Source: Title a, p. 2]\nOne\n\n"
                        "[Source: Title b, p. 2]\nTwo\n\n[Source: Title a, p. 2]\nThree")
+
+
+async def test_a_corrected_figure_retires_what_a_model_wrote(client, library, provider):
+    item = await document(client, library, "Samples: ![40 samples](images/img_001.png)")
+    await summaries._prepare(summaries._claim())
+    folder = operations.content_service.get_item_base_path("org-test", library["id"], item) / "content" / "images"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "img_001.png").write_bytes(b"synthetic")
+
+    def correct(**changes):
+        return operations.correct_item(library["id"], item, **changes)["summary"]
+
+    assert correct(title="Samples")["text"] == WORDS
+    gone = correct(figures={"img_001.png": "14 samples"})
+    assert gone == {"status": "failed", "text": "", "corrected": False, "problem": "outdated"}
+    assert len(provider["requests"]) == 1 and summaries._claim() is None, "Nobody asked for another one"
+
+    # One that is being written has the earlier text, so its answer does not count.
+    operations.summarize(library["id"], item)
+    early = summaries._claim()
+    assert correct(figures={"img_001.png": "15 samples"})["status"] == "pending"
+    await summaries._prepare(early)
+    assert operations.get_item(library["id"], item)["summary"]["text"] == ""
+    await summaries._prepare(summaries._claim())
+    assert "15 samples" in provider["requests"][-1]["messages"][1]["content"]
+    # What a teacher wrote stays.
+    correct(summary="Mine")
+    assert correct(figures={"img_001.png": "16 samples"})["text"] == "Mine"
+
+
+@pytest.mark.parametrize("answers", [[200, 200], [401, 200]])
+async def test_a_late_answer_does_not_close_a_newer_request(client, library, provider, answers):
+    item = await document(client, library)
+    first = summaries._claim()
+    operations.summarize(library["id"], item)
+    assert summaries._claim() is None, "The first one serves both"
+    operations.correct_item(library["id"], item, summary="Mine")
+    operations.summarize(library["id"], item)
+    second = summaries._claim()
+    provider["status"] = list(answers)
+    await summaries._prepare(first)
+    assert operations.get_item(library["id"], item)["summary"]["status"] == "pending"
+    provider["answer"] = "The second one."
+    await summaries._prepare(second)
+    assert operations.get_item(library["id"], item)["summary"]["text"] == "The second one."
+
+
+async def test_the_text_goes_only_to_the_model_that_the_teacher_saw(client, library, provider):
+    item = await document(client, library)
+    await summaries._prepare(summaries._claim())
+    seen, sent = {"provider": "openai", "model": "fast"}, len(provider["requests"])
+    provider["setup"]["small_fast_model"] = {"provider": "openai", "model": "other"}
+    with pytest.raises(HTTPException) as refused:
+        operations.summarize(library["id"], item, seen)
+    assert (refused.value.status_code, refused.value.detail) == (409, "recipient_changed")
+    # The administrator changes it while the request waits.
+    provider["setup"]["small_fast_model"] = dict(seen)
+    operations.summarize(library["id"], item, seen)
+    provider["setup"]["small_fast_model"] = {"provider": "openai", "model": "other"}
+    await summaries._prepare(summaries._claim())
+    found = operations.get_item(library["id"], item)["summary"]
+    assert (found["problem"], found["text"], len(provider["requests"])) == ("recipient_changed", WORDS, sent)
+    operations.summarize(library["id"], item, {"provider": "openai", "model": "other"})
+    await summaries._prepare(summaries._claim())
+    assert provider["requests"][-1]["model"] == "other"

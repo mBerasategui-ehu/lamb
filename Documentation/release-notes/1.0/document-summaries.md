@@ -6,4 +6,8 @@ An organization administrator can let LAMB write it when a document is imported 
 
 A teacher can also write or correct the summary in the details of the document. That needs no model. `lamb-cli` and LEGATUS can do the same (`library update-item --summary`, `library summarize`).
 
+If somebody corrects the description of a figure, a summary written by a model is no longer used, because it was made from the earlier text. The teacher can ask for another one. A summary that a teacher wrote stays.
+
+When a teacher asks for a summary, LAMB sends the text only if the fast model is still the one that the teacher saw.
+
 Documents imported before the setting was on get no summary until their owner asks for it.

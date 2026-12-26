@@ -1,11 +1,12 @@
 """The Library document that an assistant always receives, after the teacher's instructions (#663).
 
-The assistant stores its ID as ``fixed_document``. LAMB reads it again for every answer, with the
-access of the assistant's owner. A document that cannot be used stops the answer before any model call.
+The assistant stores its ID as ``fixed_document``. LAMB opens it for every answer, with the access of the
+assistant's owner. A saved conversation keeps the text of its first turn, whatever is corrected later (#763). A document that cannot be used stops the answer before any model call.
 """
 import asyncio
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+import hashlib
 import json
 import re
 
@@ -21,6 +22,7 @@ MAX_CHARS = 300_000
 # Ollama cuts what does not fit and says nothing. English has about this many, and most languages fewer.
 CHARS_PER_TOKEN = 4
 PICTURE = re.compile(r"!\[([^\]]*)\]\([^)\s]*(?:\s+\"[^\"]*\")?\)")
+GONE = "The document of this conversation is no longer available. Start a new conversation."
 PROBLEMS = {
     "missing": "This document does not exist, or the owner of the assistant cannot open its Library.",
     "processing": "This document is still being imported. Try again when it is ready.",
@@ -48,6 +50,8 @@ class Document:
     title: str | None = None
     source_url: str | None = None
     text: str = ""
+    # What a saved conversation receives, if it has started.
+    section: str = ""
 
     def summary(self) -> dict:
         """What a teacher sees of it in the assistant."""
@@ -130,17 +134,56 @@ def used_by(item_ids) -> list[dict]:
     return [{"id": row[0], "name": re.sub(r"^\d+_", "", row[1]), "owner": row[2]} for row in rows if row[3] in wanted]
 
 
-async def for_completion(config: dict, assistant) -> Document | None:
+def _keep(item_id: str, section: str) -> str:
+    from lamb.library.database.connection import get_session_direct
+    from lamb.library.database.models import DocumentText
+    from sqlalchemy.dialects.sqlite import insert
+
+    digest = hashlib.sha256(section.encode()).hexdigest()
+    with get_session_direct() as db:
+        db.execute(insert(DocumentText).values(item_id=item_id, digest=digest, text=section).on_conflict_do_nothing())
+        db.commit()
+    return digest
+
+
+def _kept(item_id: str, digest: str) -> str | None:
+    from lamb.library.database.connection import get_session_direct
+    from lamb.library.database.models import DocumentText
+
+    with get_session_direct() as db:
+        row = db.get(DocumentText, (item_id, digest))
+        return row and row.text
+
+
+def _for_conversation(document: Document, assistant, conversation) -> Document:
+    """The same text on every turn, so that the provider can reuse the system prompt."""
+    from lamb.completions.conversation_state import document_text
+
+    digest = document_text(conversation, assistant.id)
+    if digest is None:
+        section = as_instructions(document)
+        digest = document_text(conversation, assistant.id, _keep(document.item_id, section))
+    section = _kept(document.item_id, digest)
+    if section is None:
+        raise RequiredSourceError(GONE, KEY)
+    return replace(document, section=section)
+
+
+async def for_completion(config: dict, assistant, conversation=None) -> Document | None:
     """The document for this answer, or an error that a student may read. ``config`` is how the assistant is now."""
     item_id = chosen(assistant.metadata)
     if item_id is None:
         return None
     document = await asyncio.to_thread(lambda: look(item_id, owner_id(assistant.owner)))
+    if conversation and document.problem not in (None, "missing"):
+        from lamb.completions.conversation_state import document_text
+        if await asyncio.to_thread(document_text, conversation, assistant.id):
+            document = replace(document, problem=None)  # A later correction does not matter here.
     if document.problem and item_id != chosen(config):
-        raise RequiredSourceError("The document of this conversation is no longer available. Start a new conversation.", KEY)
+        raise RequiredSourceError(GONE, KEY)
     if document.problem:
         raise RequiredSourceError("The document of this assistant is unavailable. Ask the assistant owner to check it.", KEY)
-    return document
+    return await asyncio.to_thread(_for_conversation, document, assistant, conversation) if conversation else document
 
 
 async def check_window(config: dict, assistant, messages: list[dict]) -> None:
@@ -168,6 +211,8 @@ def _ollama_window(model, owner) -> int:
 
 def as_instructions(document: Document) -> str:
     """The document, marked as material. Nothing in it is read as a template or as a prompt filter."""
+    if document.section:
+        return document.section
     origin = [f"Title: {one_line(document.title) or 'Document'}"]
     if document.source_url:
         origin.append(f"Source: {one_line(document.source_url)}")

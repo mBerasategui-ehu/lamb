@@ -142,3 +142,13 @@ async def test_a_model_is_tried_with_a_picture_before_it_is_chosen(provider):
     assert "738" not in json.dumps(provider["requests"][0]["messages"][0]) + provider["requests"][0]["messages"][1]["content"][0]["text"]
     assert await trial("I cannot see pictures.") == await trial("", 400) == "no_pictures"
     assert await trial("", 401) == "key_refused"
+
+
+async def test_a_figure_goes_only_to_the_model_that_the_teacher_saw(client, library, provider):
+    item, figures = await imported(client, library)
+    seen = {"provider": "ollama", "model": "llava"}
+    with pytest.raises(HTTPException) as refused:
+        await operations.describe_figure(library["id"], item, figures[0]["name"], seen)
+    assert (refused.value.status_code, refused.value.detail) == (409, "recipient_changed") and not provider["requests"]
+    provider["setup"]["library"]["figure_descriptions"] = seen
+    assert await operations.describe_figure(library["id"], item, figures[0]["name"], seen)

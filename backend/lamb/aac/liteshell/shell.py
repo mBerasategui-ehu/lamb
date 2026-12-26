@@ -392,6 +392,8 @@ class LiteShell:
     allowlist: set[str] | None = None
     allowed_commands: set[str] | None = None
     knowledge: dict = field(default_factory=dict)
+    # The names on the card that the user approved last.
+    approved: dict | None = None
     history: list[ShellResult] = field(default_factory=list)
     _http_client: Any = field(default=None, repr=False)
 
@@ -626,6 +628,7 @@ class LiteShell:
             session_id=self.session_id,
             frontend=self.frontend,
             knowledge=self.knowledge,
+            approved=self.approved,
         )
 
         # Local commands are sync, HTTP commands are async
@@ -658,6 +661,8 @@ class CommandContext:
     session_id: str = ""
     frontend: Any = None
     knowledge: dict = field(default_factory=dict)
+    # The names on the card that the user approved.
+    approved: dict | None = None
 
 
 BOOLEAN_OPTIONS = {'no_fixed_document', 'random_filter', 'no_random_filter', 'debug', 'bypass', 'b', 'persist', 'enable', 'disable', 'vision', 'no_vision',

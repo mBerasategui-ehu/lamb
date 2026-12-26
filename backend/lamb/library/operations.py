@@ -264,7 +264,7 @@ def list_figures(library_id: str, item_id: str) -> dict:
             "service": figure_descriptions.service_of(organization)}
 
 
-async def describe_figure(library_id: str, item_id: str, name: str) -> dict:
+async def describe_figure(library_id: str, item_id: str, name: str, recipient: dict | None = None) -> dict:
     """A description to read before saving it with ``correct_item``. Nothing changes here."""
     def look() -> tuple[str, str]:
         with get_session_direct() as db:
@@ -273,7 +273,8 @@ async def describe_figure(library_id: str, item_id: str, name: str) -> dict:
 
     organization, title = await asyncio.to_thread(look)
     try:
-        return {"name": name, "description": await figure_descriptions.suggest(organization, library_id, item_id, title, name)}
+        found = await figure_descriptions.suggest(organization, library_id, item_id, title, name, recipient)
+        return {"name": name, "description": found}
     except ProviderError as error:
         # A word that Creator translates. The text of the provider could hold private data.
         raise HTTPException(status_code=503 if error.retry else 422, detail=error.problem) from error
@@ -314,8 +315,11 @@ def correct_item(library_id: str, item_id: str, title: str | None = None,
             if unknown := sorted(set(figures) - known):
                 raise HTTPException(status_code=404, detail=f"This document has no figure {unknown[0]}.")
             base = content_service.get_item_base_path(*where)
-            kept = {**content_service.read_corrections(base), **figures}
-            content_service.write_corrections(base, {name: value for name, value in kept.items() if value is not None})
+            earlier = content_service.read_corrections(base)
+            kept = {name: value for name, value in {**earlier, **figures}.items() if value is not None}
+            content_service.write_corrections(base, kept)
+            if kept != earlier:
+                summaries.outdate(db, item_id)
         if summary is not None:
             summaries.write(db, item_id, summary)
         if changed:
@@ -324,8 +328,8 @@ def correct_item(library_id: str, item_id: str, title: str | None = None,
     return get_item(library_id, item_id)
 
 
-def summarize(library_id: str, item_id: str) -> dict:
-    summaries.again(library_id, item_id)
+def summarize(library_id: str, item_id: str, recipient: dict | None = None) -> dict:
+    summaries.again(library_id, item_id, recipient)
     return get_item(library_id, item_id)
 
 

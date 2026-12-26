@@ -53,3 +53,8 @@ async def ask(http: httpx.AsyncClient, provider: str, config: dict, model: str, 
     if not answer:
         raise ProviderError("bad_answer")
     return answer
+
+
+def same(chosen: dict, seen: dict) -> bool:
+    """Is this the model that a person saw before accepting?"""
+    return (chosen["provider"], chosen["model"]) == (seen["provider"], seen["model"])
